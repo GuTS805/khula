@@ -1,25 +1,50 @@
-// What the page needs to know about the contract's rules. The contract alone
-// decides; this only explains its state between two reads.
+// The rules of the demo's deal, and what they mean at a given moment.
+// The contract alone decides; this only explains its state between two reads.
+
+/** One test dollar, in the token's smallest unit. */
+export const DOLLAR = 10_000_000n;
 
 export const STATUS = { Offered: 0, Active: 1, Locked: 2, UnlockPending: 3, Closed: 4 };
 
-const REFUSALS = {
-  5: "that is not possible in this state.",
-  6: "nothing is overdue yet.",
-  7: "it is too early to lock.",
-  8: "a notice must be sent first.",
-  9: "the notice is too recent.",
-  10: "a notice was already sent.",
-  11: "no unlock codes are left.",
-  12: "this is not the real unlock code.",
-  13: "the bond is too small to back this lock.",
-  14: "the bond is needed for a borrower.",
-  15: "nothing to claim yet.",
+// The demo's fast clock: before a lock 15 seconds stand for 30 days, and after
+// a payment 20 seconds stand for 1 hour.
+export const MINUTES_PER_SECOND = 3;
+
+export const POLICY = {
+  lock_after: 15n,
+  notice_period: 4n,
+  unlock_window: 20n,
+  late_unit: 20n,
+  comp_per_unit: 3n * DOLLAR,
+  reserve_units: 24,
 };
-export const refusal = (code) => REFUSALS[code] ?? `contract error ${code}.`;
+export const TERMS = { principal: 40n * DOLLAR, installment: 40n * DOLLAR, count: 1, period: 15n, codes: 1 };
+export const BOND = 100n * DOLLAR;
+
+/** The contract checks a call against the last closed ledger, about this many seconds old. */
+export const LEDGER_LAG = 6;
+
+const REFUSALS = {
+  5: "That is not possible right now.",
+  6: "No payment has been missed.",
+  7: "It is too early. The full 30 days have not passed.",
+  8: "The buyer has to be warned first.",
+  9: "The warning is too recent.",
+  10: "A warning was already sent.",
+  11: "There are no unlock codes left.",
+  12: "That is not the real code, so the clock keeps running.",
+  13: "There is not enough money in the jar.",
+  14: "The money in the jar is promised to a buyer.",
+  15: "There is nothing to pay out yet. Try again in a few seconds.",
+};
+export const refusal = (code) => REFUSALS[code] ?? `Contract error ${code}.`;
 
 /** When the oldest unpaid instalment falls due, in seconds. */
 export const dueAt = (loan) => Number(loan.start + loan.terms.period * BigInt(loan.paid + 1));
+
+/** When the contract will first allow a lock, once a notice is out. */
+export const lockableAt = (loan, policy) =>
+  Math.max(dueAt(loan) + Number(policy.lock_after), Number(loan.notice_at + policy.notice_period));
 
 /** The running clock of a paid-up device that is still locked. */
 export function compensation(loan, policy, now) {
@@ -30,3 +55,6 @@ export function compensation(loan, policy, now) {
   const earned = BigInt(units) * policy.comp_per_unit;
   return { secondsLeft, units, earned: earned < loan.terms.principal ? earned : loan.terms.principal };
 }
+
+export const dollars = (amount) =>
+  `$${(Number(amount) / Number(DOLLAR)).toLocaleString("en", { maximumFractionDigits: 2 })}`;

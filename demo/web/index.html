@@ -4,106 +4,99 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Khula: you paid, so it opens</title>
-    <meta name="description" content="A guarantee behind every remote lock, on Stellar." />
+    <meta name="description" content="Phones bought on instalments can be locked from far away. With Khula, you pay and it opens, or you get paid." />
+    <meta name="theme-color" content="#ffd23f" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
-      <div>
+    <div id="home">
+      <header class="hero">
         <p class="brand">Khula</p>
-        <h1>You paid, so it opens. If it opens late, you get paid.</h1>
-        <p class="lead">
-          Phones and scooters sold on instalments can be locked from far away. Khula puts the lender's
-          own money behind every lock. Play both sides here, with real transactions on Stellar testnet.
-        </p>
-      </div>
-      <div class="start">
-        <button id="start" class="primary">Start the demo</button>
-        <p id="progress" role="status">Takes about a minute to set up. No wallet, no real money.</p>
-      </div>
-    </header>
-
-    <section id="clock" class="guide" hidden>
-      <p>Demo clock: before a lock, 1 second stands for 1 day. After a payment, 10 seconds stand for 1 hour.</p>
-      <ol>
-        <li>As the lender, press Lock at once. The contract refuses.</li>
-        <li>When the instalment is overdue, send a notice, wait until a lock is allowed, and lock.</li>
-        <li>As the buyer, pay. Publish the scooter's code quickly, and leave the phone locked.</li>
-        <li>Watch the phone earn money. Then switch off its internet, publish its code, and type the code in.</li>
-      </ol>
-    </section>
-
-    <main id="stage" hidden>
-      <section class="lender" aria-labelledby="lender-title">
-        <h2 id="lender-title">Lender</h2>
-        <p class="money">Bond <strong id="bond">0</strong> TUSD, <span id="reserved">0</span> set aside for locked devices</p>
-        <div id="controls"></div>
-        <p class="note">No button is switched off by the rules. Try to cheat: the contract decides.</p>
-      </section>
-      <div id="devices" class="devices"></div>
-    </main>
-
-    <div class="below">
-      <section aria-labelledby="card-title">
-        <h2 id="card-title">Lender report card</h2>
-        <p>Check a lender before you buy. The numbers live in the contract, so the lender cannot edit them.</p>
-        <form id="lookup">
-          <label for="address">Lender's Stellar address</label>
-          <div class="row">
-            <input id="address" autocomplete="off" spellcheck="false" placeholder="G..." required />
-            <button>Check</button>
+        <div class="pitch">
+          <h1>You paid. It should open.</h1>
+          <p>
+            A phone bought on instalments can be locked from far away. With Khula, once you pay, it opens
+            in time, or the lender pays you.
+          </p>
+          <p class="ask">Play the story. What did Asha buy?</p>
+          <div class="picks">
+            <button class="main" data-pick="phone">A phone</button>
+            <button class="main" data-pick="scooter">A scooter</button>
           </div>
-        </form>
-        <div id="card" class="card" aria-live="polite"></div>
+          <p class="hint">Takes 2 to 3 minutes. No sign-up, no real money.</p>
+        </div>
+        <div id="poster" class="poster" aria-hidden="true"></div>
+      </header>
+
+      <section class="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it keeps lenders honest</h2>
+        <ul>
+          <li><div id="how-jar"></div><h3>Money in a jar</h3><p>The lender puts its own money in first. A public contract holds it, not the lender.</p></li>
+          <li><div id="how-clock"><b>1</b>hour</div><h3>You pay, a clock starts</h3><p>The lender now has one hour to open your phone.</p></li>
+          <li><div id="how-pay"><b>+$3</b></div><h3>Late? The jar pays you</h3><p>You earn money for every hour you wait. No forms, no arguing.</p></li>
+        </ul>
       </section>
-      <section aria-labelledby="log-title">
-        <h2 id="log-title">What happened</h2>
-        <ol id="log" class="log"><li class="empty">Every step will appear here with its transaction.</li></ol>
+
+      <section class="check" aria-labelledby="check-title">
+        <div>
+          <h2 id="check-title">Check a lender before you buy</h2>
+          <p>Every lender has a public record that it cannot edit. Paste a lender's address, or try the one from our test run.</p>
+          <form id="lookup">
+            <label for="address">Lender's address</label>
+            <input id="address" autocomplete="off" spellcheck="false" required />
+            <button class="main">Check this lender</button>
+          </form>
+        </div>
+        <div id="result" class="record" aria-live="polite"><p>The record will show up here.</p></div>
       </section>
     </div>
 
+    <main id="play" hidden>
+      <nav>
+        <button id="home-button" class="brand">Khula</button>
+        <ol id="chapters"></ol>
+      </nav>
+      <div id="stage" class="stage">
+        <figure id="lender">
+          <figcaption>Lender <b class="you">You</b></figcaption>
+          <div class="who"></div>
+          <div class="pot"></div>
+          <output id="bond"></output>
+        </figure>
+        <div id="device"></div>
+        <figure id="asha">
+          <figcaption>Asha <b class="you">You</b></figcaption>
+          <div class="who"></div>
+          <output id="earned"></output>
+        </figure>
+      </div>
+      <section id="caption" class="caption">
+        <h2 id="title" tabindex="-1"></h2>
+        <p id="text"></p>
+        <ul id="list"></ul>
+        <div id="timer" class="timer" hidden><span></span><i><i></i></i></div>
+        <p id="answer" class="answer" role="status"></p>
+        <div id="actions" class="actions"></div>
+        <button id="net" class="net" hidden></button>
+        <div id="record" class="record" hidden></div>
+      </section>
+      <details id="proof" class="proof">
+        <summary>Proof: <span id="count">0</span> real transactions so far</summary>
+        <p>Each step is a public transaction on Stellar testnet. A refused step is stopped before it is sent.</p>
+        <ol id="log"></ol>
+      </details>
+    </main>
+
     <footer>
       <p>
-        Not audited. TUSD is a test token with no value. The devices are web pages, and UPI payments are
-        simulated. <a id="contract" target="_blank" rel="noreferrer">See the contract</a>
+        A test version that has not been audited. Asha is made up, the dollars are test money with no value, the devices
+        are drawings, and UPI and SMS are simulated. Time runs fast: before a lock 15 seconds stand for 30 days, after
+        a payment 20 seconds stand for 1 hour.
+        <a id="contract" target="_blank" rel="noreferrer">See the contract</a>
       </p>
     </footer>
 
-    <template id="control-template">
-      <article class="control">
-        <h3></h3>
-        <p class="state"></p>
-        <div class="buttons">
-          <button data-do="notice">Send notice</button>
-          <button data-do="lock">Lock</button>
-          <button data-do="unlock">Publish code</button>
-          <button data-do="fake">Publish fake code</button>
-        </div>
-        <p class="code" hidden>Code for the borrower <code></code> <button data-do="copy" class="link">Copy</button></p>
-      </article>
-    </template>
-
-    <template id="device-template">
-      <section class="device">
-        <h2></h2>
-        <div class="frame"><div class="screen"></div></div>
-        <div class="buttons">
-          <button data-do="pay">Pay what is left</button>
-          <button data-do="upi">Pay by UPI (simulated)</button>
-          <button data-do="claim">Claim compensation</button>
-        </div>
-        <label class="switch"><input type="checkbox" checked data-do="net" /> Device has internet</label>
-        <form class="unlock">
-          <label>Type an unlock code
-            <input autocomplete="off" spellcheck="false" />
-          </label>
-          <button>Try code</button>
-        </form>
-        <p class="message" role="status"></p>
-      </section>
-    </template>
-
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>

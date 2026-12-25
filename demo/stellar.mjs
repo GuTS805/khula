@@ -80,7 +80,7 @@ export async function fundedKeypair() {
 }
 
 /** Creates `count` accounts that each hold `amount` of a new test dollar. */
-export async function createTestMoney(count, amount) {
+export async function createHolders(count, amount) {
   const issuer = await fundedKeypair();
   const asset = new Asset("TUSD", issuer.publicKey());
   const holders = Array.from({ length: count }, () => Keypair.random());
@@ -93,8 +93,17 @@ export async function createTestMoney(count, amount) {
     ];
   });
   await sendOperations(issuer, operations, holders);
-  await sendOperations(issuer, [Operation.createStellarAssetContract({ asset })]);
-  return { holders, asset, token: asset.contractId(PASSPHRASE) };
+  return { issuer, holders, asset, token: asset.contractId(PASSPHRASE) };
+}
+
+/** Lets contracts use the test dollar. Its address is known before this runs. */
+export const deployToken = (issuer, asset) =>
+  sendOperations(issuer, [Operation.createStellarAssetContract({ asset })]);
+
+export async function createTestMoney(count, amount) {
+  const money = await createHolders(count, amount);
+  await deployToken(money.issuer, money.asset);
+  return money;
 }
 
 /** Loads a contract for reading. */

@@ -27,7 +27,7 @@ Work in progress for Stellar Hacks: Full Orbit. Not audited.
 |---|---|
 | Smart contract, with the lender record | Done, with tests, on testnet |
 | Device kit | Done, with tests |
-| Web demo: lender, phone, scooter, report card | Done, runs locally |
+| Web demo: a playable story with a phone or a scooter, and the lender's record | Done, runs locally |
 | Command-line demo | Done |
 | Real device, real UPI payments, real lender | Not done |
 
@@ -75,8 +75,19 @@ npm ci
 npm start
 ```
 
-This opens the web demo. Press **Start the demo** and follow the four steps on
-the page. You play the lender and both buyers, with real testnet transactions.
+This opens the web demo, a story of two to three minutes. Pick a phone or a
+scooter, then play both sides: Asha, who buys it, and her lender. Each scene has
+one main button. The transactions are real, on testnet, and are listed under
+**Proof**.
+
+The demo's parts, in [demo/web](demo/web):
+
+| File | Job |
+|---|---|
+| `story.js` | Turns the state of the contract into one scene. Pure, so it is tested without a network |
+| `rules.js` | The deal's numbers and what they mean at a given time |
+| `session.js` | All talk with Stellar. Loaded, with the large SDK, only when someone plays or looks up a lender |
+| `main.js`, `art.js`, `style.css` | The page and its drawings |
 
 To run the four cases above without a browser, in one to two minutes:
 
@@ -86,12 +97,13 @@ npm run demo
 
 What is simplified:
 
-- The phone and the scooter are web pages. They use the real device kit.
+- Asha is made up. The phone and the scooter are drawings on a page. They use the real device kit.
 - The money is TUSD, a test token each run creates. It has no value.
 - UPI payments are simulated: the page holds a made-up payment company's key and
   signs the receipt. The contract does check that signature.
-- The web demo runs on a fast clock: a 30-second wait stands for 30 days, and
-  10 seconds for a late hour. In the command-line demo, cases 1, 2 and 4 skip
+- The web demo's jar is the bond, and its dollars are TUSD. SMS is simulated.
+- The web demo runs on a fast clock: before a lock 15 seconds stand for 30 days,
+  after a payment 20 seconds stand for 1 hour. In the command-line demo, cases 1, 2 and 4 skip
   the waits before a lock, and case 3 uses the full 30 days.
 - Test keys live in memory and are gone when you close the page.
 - Wallets normally stop a refused call before it is sent, and so does the web
