@@ -3,8 +3,6 @@ use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN};
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    NextFleet,
-    NextLoan,
     Fleet(u64),
     Loan(u64),
 }
@@ -122,6 +120,7 @@ pub enum Error {
     NothingToClaim = 15,
     NoReceiptSigner = 16,
     CapReached = 17,
+    IdTaken = 18,
 }
 
 #[contractevent]

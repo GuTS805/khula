@@ -1,0 +1,155 @@
+{
+  "contractId": "CBIM7L4GACGSAQDQJBUKNX3KNCWECUVV57VVF4MRBOOIFKIDH6HG7HDB",
+  "cases": [
+    {
+      "case": "Unlock in time: no compensation",
+      "result": "Phone open, 0 TUSD compensation",
+      "steps": [
+        {
+          "label": "Lender opens a fleet",
+          "tx": "3a5660d7cbaf31ac666b62b67af0fdf6a82988660794ac00a77b9ecf8b7ec4a1"
+        },
+        {
+          "label": "Lender deposits the bond",
+          "tx": "629507cba77a5026d1e8521991317704e3961559218998fb7228c95555456834"
+        },
+        {
+          "label": "Lender offers a loan",
+          "tx": "5994198187d2f6485ff607ac226283d2241d4ae0aede575b28714597a8b5045e"
+        },
+        {
+          "label": "Borrower accepts",
+          "tx": "7f8da9b4639bd0792fb04bc5f75648cb04aa19c796d3ed4e01fca36645c80241"
+        },
+        {
+          "label": "Lender posts a notice",
+          "tx": "467ed4a2264ff81fd2e1fc2fc6556ba615734ca9c0fe43bdb041d9731f5090ff"
+        },
+        {
+          "label": "Lender locks the phone",
+          "tx": "e3919a0fa9140df579e476528b4cbe9591a08bd2395fa1fd0583d0bc207a70d3"
+        },
+        {
+          "label": "Borrower pays all that is left",
+          "tx": "c7aacd62ff5f6efda115b1dde5ee1c6372741c7ce21860fbba7595aa8506f78f"
+        },
+        {
+          "label": "Lender publishes the real code",
+          "tx": "345d1b45172409c7c48906c7e17714fbbc636e57107f608ac0b851a4d8569360"
+        }
+      ]
+    },
+    {
+      "case": "Late unlock: the borrower is compensated",
+      "result": "Phone open, 3 TUSD paid from the lender's bond",
+      "steps": [
+        {
+          "label": "Lender opens a fleet",
+          "tx": "52afd3c2682899c8839244ac6d3cc2e6bc0e8265666dd40fe1167dd99cabaff7"
+        },
+        {
+          "label": "Lender deposits the bond",
+          "tx": "4b1c68b0162748001aeac77c85a061390fab698ad740895ccd04a95c997264e1"
+        },
+        {
+          "label": "Lender offers a loan",
+          "tx": "0756787a2ffba0eaec0c99f87ed55d4ccb1109e76ffb5e52e284d0161454c5e5"
+        },
+        {
+          "label": "Borrower accepts",
+          "tx": "33d8802b9827b2aa0bfbc2f3f4ae3517347046a2c9338db955eb905bdb05c4b3"
+        },
+        {
+          "label": "Lender posts a notice",
+          "tx": "e3b072f57abec39159cfe66453420a660a641317cf6c289647accb8715477fe8"
+        },
+        {
+          "label": "Lender locks the phone",
+          "tx": "0f1e66c42948edc359903bc70edba7feb486db18eeed323c813927d66a5e2b3b"
+        },
+        {
+          "label": "Borrower pays all that is left",
+          "tx": "c4842b9b5591d58ae9dc5d29e313c2a8324403247c6f13d72b898badf8e0a275"
+        },
+        {
+          "label": "Lender publishes the code too late",
+          "tx": "5859691c326a009e94a7c1b5f34bf00ed815a9f23cfe7dd5df7671a4d3014bc2"
+        }
+      ]
+    },
+    {
+      "case": "Lock before 30 days: refused",
+      "result": "Refused with LockTooEarly, phone stayed open",
+      "steps": [
+        {
+          "label": "Lender opens a fleet",
+          "tx": "7fe9b75e77260dc9c45833dde65370b73612213101d78c47968130200d62d362"
+        },
+        {
+          "label": "Lender deposits the bond",
+          "tx": "c5d220b7fa7c247aecfee366ccb115060fd3f5d81c0ec00dc7c18e494b2f0682"
+        },
+        {
+          "label": "Lender offers a loan",
+          "tx": "65d77498f2be536b75e2c78f8ef69f2ee4e44beaee53348cb387a545695e372b"
+        },
+        {
+          "label": "Borrower accepts",
+          "tx": "f08c12b4b2160a15cfac4450bbb7158d382ac418aa88114143311eb2d3750213"
+        },
+        {
+          "label": "Lender posts a notice",
+          "tx": "de985e173700c781b263f3948d1ecb0d713bf525d796bea7d31e9c00ae10e693"
+        },
+        {
+          "label": "Lender tries to lock",
+          "tx": "26606784126aef12f32626e0293b0b796b6efa8b7e2e920fb6d76ca4bc84037e",
+          "refused": true
+        }
+      ]
+    },
+    {
+      "case": "Fake unlock code: refused",
+      "result": "Fake code refused with WrongCode, real code accepted",
+      "steps": [
+        {
+          "label": "Lender opens a fleet",
+          "tx": "1b5e1f61430782b4bdc8ebda5f959ecc2a6aea98d913a1a3817122dca9a79d92"
+        },
+        {
+          "label": "Lender deposits the bond",
+          "tx": "55332c0803c284effc80678ee06335c2cbb62d265d450be5044450a78a582eda"
+        },
+        {
+          "label": "Lender offers a loan",
+          "tx": "7df058de24b56343330334a16d271755a62b1345082a05166f20a841003e885a"
+        },
+        {
+          "label": "Borrower accepts",
+          "tx": "91de130fcaa6c549fc51bb36412e52d709a7fe78f79bbba480ce75f455304e6b"
+        },
+        {
+          "label": "Lender posts a notice",
+          "tx": "541e35a4635dd38457f48709a932ce975f30d7a0b9a2b401199840f759b3a0e7"
+        },
+        {
+          "label": "Lender locks the phone",
+          "tx": "ff57ab465a2c93da945db4ffcd766aa67bd7bc436d6f38b2fc34e5ab965d8b99"
+        },
+        {
+          "label": "Borrower pays all that is left",
+          "tx": "6aebac294f19c4e34f90783c2036d2ab0af1bb4b35534f1fb87b78a11cfb68b7"
+        },
+        {
+          "label": "Lender publishes a fake code",
+          "tx": "a44dbcdf0c280c90823ed8a14008d2e08874fa1fbc84de5aeb49b5676e06080e",
+          "refused": true
+        },
+        {
+          "label": "Lender publishes the real code",
+          "tx": "500167c0dc35ef45b3d49fea892830eb79781933cafecb71a3ea89a9e268a9ac"
+        }
+      ]
+    }
+  ]
+}

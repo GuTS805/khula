@@ -88,12 +88,19 @@ impl Setup {
 
         let signer = SigningKey::from_bytes(&[7; 32]);
         let signer_key = BytesN::from_array(&env, &signer.verifying_key().to_bytes());
-        let fleet = client.create_fleet(&lender, &asset.address(), &policy, &Some(signer_key));
+        let (fleet, loan) = (70, 80);
+        client.create_fleet(
+            &fleet,
+            &lender,
+            &asset.address(),
+            &policy,
+            &Some(signer_key),
+        );
         if bond > 0 {
             client.deposit_bond(&lender, &fleet, &bond);
         }
         let chain = make_chain(&env, 1);
-        let loan = client.offer_loan(&fleet, &borrower, &terms(&chain));
+        client.offer_loan(&loan, &fleet, &borrower, &terms(&chain));
         client.accept_loan(&loan);
         Setup {
             env,
@@ -513,9 +520,13 @@ fn receipt_works_once_and_only_as_signed() {
         &SigningKey::from_bytes(&[8; 32]).sign(b"x").to_bytes(),
     );
     assert!(s.client.try_pay_with_receipt(&s.loan, &1, &forged).is_err());
-    let other = s
-        .client
-        .offer_loan(&s.fleet, &s.borrower, &terms(&make_chain(&s.env, 2)));
+    let other = 81;
+    s.client.offer_loan(
+        &other,
+        &s.fleet,
+        &s.borrower,
+        &terms(&make_chain(&s.env, 2)),
+    );
     s.client.accept_loan(&other);
     assert!(s.client.try_pay_with_receipt(&other, &1, &receipt).is_err());
 
@@ -530,12 +541,11 @@ fn receipt_works_once_and_only_as_signed() {
 #[test]
 fn receipts_need_a_signer() {
     let s = Setup::new();
-    let fleet = s
-        .client
-        .create_fleet(&s.lender, &s.asset.address(), &policy(), &None);
-    let loan = s
-        .client
-        .offer_loan(&fleet, &s.borrower, &terms(&make_chain(&s.env, 3)));
+    let (fleet, loan) = (71, 81);
+    s.client
+        .create_fleet(&fleet, &s.lender, &s.asset.address(), &policy(), &None);
+    s.client
+        .offer_loan(&loan, &fleet, &s.borrower, &terms(&make_chain(&s.env, 3)));
     s.client.accept_loan(&loan);
     assert_eq!(
         s.client.try_pay_with_receipt(&loan, &1, &s.sign(0, 1)),
@@ -548,9 +558,9 @@ fn receipts_need_a_signer() {
 #[test]
 fn nothing_binds_before_the_borrower_accepts() {
     let s = Setup::new();
-    let loan = s
-        .client
-        .offer_loan(&s.fleet, &s.borrower, &terms(&make_chain(&s.env, 4)));
+    let loan = 81;
+    s.client
+        .offer_loan(&loan, &s.fleet, &s.borrower, &terms(&make_chain(&s.env, 4)));
     let wrong = Error::WrongStatus;
     s.skip(400 * DAY);
     assert_eq!(s.client.try_post_notice(&loan), Err(Ok(wrong)));
@@ -559,6 +569,26 @@ fn nothing_binds_before_the_borrower_accepts() {
     s.client.accept_loan(&loan);
     assert_eq!(s.client.get_loan(&loan).start, T0 + 400 * DAY);
     assert_eq!(s.client.try_accept_loan(&loan), Err(Ok(wrong)));
+}
+
+#[test]
+fn a_used_id_cannot_be_taken_over() {
+    let s = Setup::new();
+    let (fleet, loan) = (s.client.get_fleet(&s.fleet), s.client.get_loan(&s.loan));
+    let stranger = Address::generate(&s.env);
+    let taken = Err(Ok(Error::IdTaken));
+    assert_eq!(
+        s.client
+            .try_create_fleet(&s.fleet, &stranger, &s.asset.address(), &policy(), &None),
+        taken
+    );
+    assert_eq!(
+        s.client
+            .try_offer_loan(&s.loan, &s.fleet, &stranger, &terms(&s.chain)),
+        taken
+    );
+    assert_eq!(s.client.get_fleet(&s.fleet), fleet);
+    assert_eq!(s.client.get_loan(&s.loan), loan);
 }
 
 #[test]
@@ -589,7 +619,7 @@ fn bad_input_is_refused() {
     for p in bad_policies {
         assert_eq!(
             s.client
-                .try_create_fleet(&s.lender, &s.asset.address(), &p, &None),
+                .try_create_fleet(&71, &s.lender, &s.asset.address(), &p, &None),
             Err(Ok(Error::InvalidPolicy))
         );
     }
@@ -623,7 +653,7 @@ fn bad_input_is_refused() {
     ];
     for t in bad_terms {
         assert_eq!(
-            s.client.try_offer_loan(&s.fleet, &s.borrower, &t),
+            s.client.try_offer_loan(&81, &s.fleet, &s.borrower, &t),
             Err(Ok(Error::InvalidTerms))
         );
     }
@@ -648,9 +678,13 @@ fn strangers_cannot_act_for_the_lender_or_borrower() {
     s.at(T0 + 2 * PERIOD + 1);
     s.client.post_notice(&s.loan);
     s.skip(30 * DAY);
-    let offered = s
-        .client
-        .offer_loan(&s.fleet, &s.borrower, &terms(&make_chain(&s.env, 5)));
+    let offered = 81;
+    s.client.offer_loan(
+        &offered,
+        &s.fleet,
+        &s.borrower,
+        &terms(&make_chain(&s.env, 5)),
+    );
 
     s.env.set_auths(&[]);
     assert!(s.client.try_lock(&s.loan).is_err());
@@ -660,7 +694,14 @@ fn strangers_cannot_act_for_the_lender_or_borrower() {
     assert!(s.client.try_accept_loan(&offered).is_err());
     assert!(s.client.try_pay(&s.borrower, &s.loan, &1).is_err());
     let t = terms(&s.chain);
-    assert!(s.client.try_offer_loan(&s.fleet, &s.borrower, &t).is_err());
+    assert!(s
+        .client
+        .try_offer_loan(&82, &s.fleet, &s.borrower, &t)
+        .is_err());
+    assert!(s
+        .client
+        .try_create_fleet(&71, &s.lender, &s.asset.address(), &policy(), &None)
+        .is_err());
 
     // The same lock goes through with the lender's own signature.
     s.client

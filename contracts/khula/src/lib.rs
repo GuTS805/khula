@@ -35,13 +35,18 @@ impl Khula {
     // ---------------------------------------------------------------- lender
 
     /// Opens a fleet. The policy can never be changed afterwards.
+    ///
+    /// The caller picks an unused `id`, best at random. A counter would make
+    /// transactions sent at the same time fail, because each one must name the
+    /// storage it touches before it runs.
     pub fn create_fleet(
         env: Env,
+        id: u64,
         lender: Address,
         token: Address,
         policy: Policy,
         receipt_signer: Option<BytesN<32>>,
-    ) -> Result<u64, Error> {
+    ) -> Result<(), Error> {
         lender.require_auth();
         let durations_ok = policy.lock_after <= MAX_DURATION
             && policy.notice_period <= MAX_DURATION
@@ -49,7 +54,9 @@ impl Khula {
         if !durations_ok || policy.comp_per_hour <= 0 || policy.reserve_hours == 0 {
             return Err(Error::InvalidPolicy);
         }
-        let id = next_id(&env, &DataKey::NextFleet);
+        if env.storage().persistent().has(&DataKey::Fleet(id)) {
+            return Err(Error::IdTaken);
+        }
         let fleet = Fleet {
             lender: lender.clone(),
             token,
@@ -67,7 +74,7 @@ impl Khula {
             lender,
         }
         .publish(&env);
-        Ok(id)
+        Ok(())
     }
 
     /// Adds bond money. Anyone may top up a fleet.
@@ -134,13 +141,15 @@ impl Khula {
         Ok(amount)
     }
 
-    /// Offers a loan. Nothing is binding until the borrower accepts it.
+    /// Offers a loan under an unused `id` that the lender picks. Nothing is
+    /// binding until the borrower accepts it.
     pub fn offer_loan(
         env: Env,
+        id: u64,
         fleet_id: u64,
         borrower: Address,
         terms: Terms,
-    ) -> Result<u64, Error> {
+    ) -> Result<(), Error> {
         let fleet = load_fleet(&env, fleet_id)?;
         fleet.lender.require_auth();
         let ok = terms.principal > 0
@@ -153,7 +162,9 @@ impl Khula {
         if !ok {
             return Err(Error::InvalidTerms);
         }
-        let id = next_id(&env, &DataKey::NextLoan);
+        if env.storage().persistent().has(&DataKey::Loan(id)) {
+            return Err(Error::IdTaken);
+        }
         let loan = Loan {
             fleet_id,
             borrower: borrower.clone(),
@@ -179,7 +190,7 @@ impl Khula {
             borrower,
         }
         .publish(&env);
-        Ok(id)
+        Ok(())
     }
 
     /// Records the formal notice that must come before a lock.
@@ -508,14 +519,6 @@ fn settle(env: &Env, loan_id: u64, loan: &mut Loan, fleet: &mut Fleet) -> i128 {
     }
     .publish(env);
     amount
-}
-
-fn next_id(env: &Env, key: &DataKey) -> u64 {
-    let store = env.storage().instance();
-    let id: u64 = store.get(key).unwrap_or(1);
-    store.set(key, &(id + 1));
-    store.extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
-    id
 }
 
 fn load_fleet(env: &Env, id: u64) -> Result<Fleet, Error> {

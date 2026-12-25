@@ -15,9 +15,23 @@ Work in progress for Stellar Hacks: Full Orbit. Not audited.
 
 | Part | State |
 |---|---|
-| Smart contract | Written and tested locally |
-| Testnet deployment | Not done |
-| Phone page, lender page, demo | Not done |
+| Smart contract | Done, with tests |
+| Testnet deployment | Done |
+| Command-line demo on testnet | Done |
+| Phone page, lender page | Not done |
+
+## On testnet
+
+Contract: [`CBIM7L4GACGSAQDQJBUKNX3KNCWECUVV57VVF4MRBOOIFKIDH6HG7HDB`](https://stellar.expert/explorer/testnet/contract/CBIM7L4GACGSAQDQJBUKNX3KNCWECUVV57VVF4MRBOOIFKIDH6HG7HDB)
+
+| Case | What happened | Transaction |
+|---|---|---|
+| Unlock in time | Phone open, no compensation | [unlock](https://stellar.expert/explorer/testnet/tx/345d1b45172409c7c48906c7e17714fbbc636e57107f608ac0b851a4d8569360) |
+| Late unlock | 3 test dollars went from the bond to the borrower | [unlock](https://stellar.expert/explorer/testnet/tx/5859691c326a009e94a7c1b5f34bf00ed815a9f23cfe7dd5df7671a4d3014bc2) |
+| Lock before 30 days | Refused, `LockTooEarly` (error 7) | [failed lock](https://stellar.expert/explorer/testnet/tx/26606784126aef12f32626e0293b0b796b6efa8b7e2e920fb6d76ca4bc84037e) |
+| Fake unlock code | Refused, `WrongCode` (error 12) | [failed unlock](https://stellar.expert/explorer/testnet/tx/a44dbcdf0c280c90823ed8a14008d2e08874fa1fbc84de5aeb49b5676e06080e) |
+
+Every transaction of that run is in [testnet-run.json](testnet-run.json).
 
 ## How it works
 
@@ -39,19 +53,44 @@ never be locked again.
 
 ## How to run
 
-You need [Rust](https://rustup.rs) 1.91 or newer.
+**The demo** needs only [Node.js](https://nodejs.org) 22.12 or newer. It creates
+fresh test accounts and runs the four cases on Stellar testnet in one to two
+minutes. No wallet, keys or real money.
+
+```bash
+cd demo
+npm ci
+npm run demo
+```
+
+What is simplified in the demo:
+
+- One script plays both the lender and the borrower. There is no real phone.
+- The money is TUSD, a test token the script creates. It has no value.
+- In cases 1, 2 and 4 the waiting times before a lock are set to zero, and
+  instalments are 10 seconds apart. In case 2 the unlock window is 5 seconds.
+  Case 3 uses the full 30 days.
+- Wallets normally stop a refused call before it is sent. The demo sends the
+  two refused calls anyway, so that the refusal is visible on the ledger.
+
+**The contract tests** need [Rust](https://rustup.rs). The right version is
+installed automatically from `rust-toolchain.toml`.
 
 ```bash
 cargo test
 ```
 
-To build the contract, you also need the
-[Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 or newer:
+**To build the contract**, you also need the
+[Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0. The SHA-256
+of `target/wasm32v1-none/release/khula.wasm` should equal `wasmHash` in
+[testnet.json](testnet.json).
 
 ```bash
-rustup target add wasm32v1-none
 stellar contract build
 ```
+
+`npm run deploy` in `demo` puts that build on testnet as a new contract and
+updates `testnet.json`.
 
 ## Limits
 
