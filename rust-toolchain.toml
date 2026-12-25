@@ -1,0 +1,6 @@
+# Pinned so that everyone builds the same wasm file as the deployed contract.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32v1-none"]
