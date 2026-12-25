@@ -1,16 +1,14 @@
 // Runs Khula's four cases on Stellar testnet with real transactions.
 import { createHash, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { contract } from "@stellar/stellar-sdk";
 import {
-  PASSPHRASE,
-  RPC_URL,
   assertTestnet,
   call,
   callRefused,
   clientFor,
   contractLink,
   createTestMoney,
+  loadContract,
   read,
   txLink,
   waitForChainTime,
@@ -81,11 +79,7 @@ async function overdueLoan(base, money, lenderKey, borrowerKey, rules) {
   await waitForChainTime(Number((await loan()).start + PERIOD));
   await lender("Lender posts a notice", "post_notice", { loan_id: loanId });
 
-  const tokenClient = await contract.Client.from({
-    contractId: money.token,
-    rpcUrl: RPC_URL,
-    networkPassphrase: PASSPHRASE,
-  });
+  const tokenClient = await loadContract(money.token);
   return {
     steps,
     lender,
@@ -171,7 +165,7 @@ await assertTestnet();
 const { contractId } = JSON.parse(await readFile(new URL("../testnet.json", import.meta.url), "utf8"));
 console.log(`Khula on Stellar testnet\n${contractLink(contractId)}\n`);
 console.log("Creating test accounts and test dollars (TUSD, no real value)...");
-const base = await contract.Client.from({ contractId, rpcUrl: RPC_URL, networkPassphrase: PASSPHRASE });
+const base = await loadContract(contractId);
 const money = await createTestMoney(cases.length * 2, "1000");
 console.log("Running the four cases side by side. This takes one to two minutes...\n");
 
@@ -179,7 +173,7 @@ const outcomes = await Promise.allSettled(
   cases.map(async ({ rules, run }, i) => {
     const s = await overdueLoan(base, money, money.holders[2 * i], money.holders[2 * i + 1], rules);
     s.rules = rules;
-    return { result: await run(s), steps: s.steps };
+    return { result: await run(s), lender: money.holders[2 * i].publicKey(), steps: s.steps };
   }),
 );
 
@@ -191,13 +185,13 @@ outcomes.forEach((outcome, i) => {
     console.log(`      ${outcome.reason?.stack ?? outcome.reason}\n`);
     return;
   }
-  const { result, steps } = outcome.value;
+  const { result, lender, steps } = outcome.value;
   console.log(`      ${result}`);
   for (const { label, tx, refused } of steps) {
     console.log(`      ${label}${refused ? " (refused)" : ""}\n        ${txLink(tx)}`);
   }
   console.log();
-  report.push({ case: cases[i].title, result, steps });
+  report.push({ case: cases[i].title, result, lender, steps });
 });
 
 if (report.length !== cases.length) {

@@ -15,10 +15,24 @@ import {
   rpc,
   xdr,
 } from "@stellar/stellar-sdk";
+import { whenBusyRetry } from "./retry.mjs";
 
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
-export const server = new rpc.Server(RPC_URL);
+
+class PatientServer extends rpc.Server {}
+for (const name of [
+  "getLatestLedger",
+  "getLedgerEntries",
+  "getTransaction",
+  "sendTransaction",
+  "simulateTransaction",
+]) {
+  PatientServer.prototype[name] = function (...args) {
+    return whenBusyRetry(() => rpc.Server.prototype[name].apply(this, args));
+  };
+}
+export const server = new PatientServer(RPC_URL);
 
 export const txLink = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 export const contractLink = (id) => `https://stellar.expert/explorer/testnet/contract/${id}`;
@@ -83,22 +97,58 @@ export async function createTestMoney(count, amount) {
   return { holders, asset, token: asset.contractId(PASSPHRASE) };
 }
 
+/** Loads a contract for reading. */
+export const loadContract = (contractId) =>
+  contract.Client.from({ contractId, rpcUrl: RPC_URL, networkPassphrase: PASSPHRASE, server });
+
 /** Khula, called by one account. */
 export function clientFor(base, keypair) {
   return new contract.Client(base.spec, {
     contractId: base.options.contractId,
     rpcUrl: RPC_URL,
+    server,
     networkPassphrase: PASSPHRASE,
     publicKey: keypair.publicKey(),
     ...contract.basicNodeSigner(keypair, PASSPHRASE),
   });
 }
 
-/** Calls a method that must succeed. */
-export async function call(client, method, args) {
-  const assembled = await client[method](args);
+/** The contract said no. `code` is its error number. */
+export class Refused extends Error {
+  constructor(method, code) {
+    super(`${method} was refused: Error(Contract, #${code})`);
+    this.code = code;
+  }
+}
+
+function throwIfRefused(method, message) {
+  const code = /Error\(Contract, #(\d+)\)/.exec(message ?? "")?.[1];
+  if (code) throw new Refused(method, Number(code));
+}
+
+/**
+ * Calls a method that must succeed. Throws `Refused` if the contract says no.
+ *
+ * A transaction names the storage it will touch before it runs. If a late unit
+ * starts in the seconds in between, an unlock suddenly has to pay, and fails
+ * because it did not name the token balances. A failed transaction changes
+ * nothing, so it is built afresh and sent again.
+ */
+export async function call(client, method, args, attempts = 3) {
+  let assembled;
+  try {
+    assembled = await client[method](args);
+  } catch (error) {
+    throwIfRefused(method, error.message);
+    throw error;
+  }
+  if (rpc.Api.isSimulationError(assembled.simulation)) {
+    throwIfRefused(method, assembled.simulation.error);
+    throw new Error(`${method} failed: ${assembled.simulation.error}`);
+  }
   const sent = await assembled.signAndSend();
   const final = sent.getTransactionResponse;
+  if (final?.status === "FAILED" && attempts > 1) return call(client, method, args, attempts - 1);
   if (final?.status !== "SUCCESS") {
     throw new Error(`${method} failed: ${txLink(sent.sendTransactionResponse?.hash)}`);
   }

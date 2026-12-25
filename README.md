@@ -1,13 +1,23 @@
 # Khula
 
-**You paid, so your phone opens. If it opens late, you get paid.**
+**You paid, so it opens. If it opens late, you get paid.**
 
-*Khula* means "open" in Hindi. It is a Stellar smart contract for phones bought
-on instalments, where the lender may lock the phone if payments stop.
+*Khula* means "open" in Hindi. Phones sold on instalments can be locked from
+far away when payments stop. Khula is a Stellar smart contract that puts the
+lender's own money behind every such lock.
 
-- **For borrowers:** proof of when you paid, and automatic compensation if the
-  lender is slow to unlock.
+- **For borrowers:** proof of when you paid, automatic compensation if the
+  lender is slow to unlock, and a lender's record to check before you buy.
 - **For lenders:** a public record that locks and unlocks followed the agreed rules.
+- **For device makers:** a small [device kit](kit) that checks unlock codes
+  without internet.
+
+Phones come first. In India, new Reserve Bank rules on locking financed mobile
+devices apply from 1 January 2027
+([press release](https://cms.patrika.com/wp-content/uploads/2026/08/rbi-loan.pdf)).
+Nothing in the contract is specific to phones, so other devices that can be
+locked remotely, such as scooters or laptops, are a possible later market. We
+know of no similar rule for them.
 
 ## Status
 
@@ -15,72 +25,88 @@ Work in progress for Stellar Hacks: Full Orbit. Not audited.
 
 | Part | State |
 |---|---|
-| Smart contract | Done, with tests |
-| Testnet deployment | Done |
-| Command-line demo on testnet | Done |
-| Phone page, lender page | Not done |
+| Smart contract, with the lender record | Done, with tests, on testnet |
+| Device kit | Done, with tests |
+| Web demo: lender, phone, scooter, report card | Done, runs locally |
+| Command-line demo | Done |
+| Real device, real UPI payments, real lender | Not done |
 
 ## On testnet
 
-Contract: [`CBIM7L4GACGSAQDQJBUKNX3KNCWECUVV57VVF4MRBOOIFKIDH6HG7HDB`](https://stellar.expert/explorer/testnet/contract/CBIM7L4GACGSAQDQJBUKNX3KNCWECUVV57VVF4MRBOOIFKIDH6HG7HDB)
+Contract: [`CBXVL6F67EMHRVKREOJHN5JXZKEJRI5J4IKVVD62GATTMPJ4NAOOBCUM`](https://stellar.expert/explorer/testnet/contract/CBXVL6F67EMHRVKREOJHN5JXZKEJRI5J4IKVVD62GATTMPJ4NAOOBCUM)
 
 | Case | What happened | Transaction |
 |---|---|---|
-| Unlock in time | Phone open, no compensation | [unlock](https://stellar.expert/explorer/testnet/tx/345d1b45172409c7c48906c7e17714fbbc636e57107f608ac0b851a4d8569360) |
-| Late unlock | 3 test dollars went from the bond to the borrower | [unlock](https://stellar.expert/explorer/testnet/tx/5859691c326a009e94a7c1b5f34bf00ed815a9f23cfe7dd5df7671a4d3014bc2) |
-| Lock before 30 days | Refused, `LockTooEarly` (error 7) | [failed lock](https://stellar.expert/explorer/testnet/tx/26606784126aef12f32626e0293b0b796b6efa8b7e2e920fb6d76ca4bc84037e) |
-| Fake unlock code | Refused, `WrongCode` (error 12) | [failed unlock](https://stellar.expert/explorer/testnet/tx/a44dbcdf0c280c90823ed8a14008d2e08874fa1fbc84de5aeb49b5676e06080e) |
+| Unlock in time | Device open, no compensation | [unlock](https://stellar.expert/explorer/testnet/tx/1992d7b169e2bd4693a4d7362c52627770ce80d1cecc19289196235ce0b63580) |
+| Late unlock | 3 test dollars went from the bond to the borrower | [unlock](https://stellar.expert/explorer/testnet/tx/82de82ad93b6aee2605241673a170d0ced6eddb95488a9b27faa713e61f18bda) |
+| Lock before 30 days | Refused, `LockTooEarly` (error 7) | [failed lock](https://stellar.expert/explorer/testnet/tx/0f70cbc9ff823cc8ab3d33f7c770adec74273a87997521001d7f44bc0b43569b) |
+| Fake unlock code | Refused, `WrongCode` (error 12) | [failed unlock](https://stellar.expert/explorer/testnet/tx/aa22bcf3ce99617a4153683475e1374eb72e5664bcf67db6f57b106b9db41c7e) |
 
 Every transaction of that run is in [testnet-run.json](testnet-run.json).
 
 ## How it works
 
 1. The lender opens a **fleet** with a fixed lock policy and deposits a **bond**.
-   One bond backs every phone in the fleet.
-2. The borrower accepts the loan. The phone and the contract store the same
+   One bond backs every device in the fleet.
+2. The borrower accepts the loan. The device and the contract store the same
    **tip**, the end of a chain of secret codes that only the lender knows.
 3. An instalment is missed. The lender posts a notice. The contract refuses a
    lock that is too early, has no notice, or has too little bond behind it.
 4. The borrower pays what is overdue. **The clock starts.**
 5. The lender publishes the next code. The contract checks it against the tip
-   and stops the clock. The same code opens the phone, without internet.
-6. Each started hour past the allowed window is paid to the borrower from the
-   bond. If the lender stays silent, anyone can call `claim` and the borrower
-   is still paid.
+   and stops the clock. The same code opens the device, even without internet.
+6. Each started late unit (an hour, say) past the allowed window is paid to the
+   borrower from the bond. If the lender stays silent, anyone can call `claim`
+   and the borrower is still paid.
+7. Every lock, on-time unlock, late unlock and payout is added to the lender's
+   **record** in the contract, which anyone can read with `get_record`.
 
-A loan never pays more compensation than the amount lent. A fully paid phone can
-never be locked again.
+A loan never pays more compensation than the amount lent. A fully paid device
+can never be locked again.
 
 ## How to run
 
-**The demo** needs only [Node.js](https://nodejs.org) 22.12 or newer. It creates
-fresh test accounts and runs the four cases on Stellar testnet in one to two
-minutes. No wallet, keys or real money.
+You need [Node.js](https://nodejs.org) 22.12 or newer. No wallet, keys or real
+money.
 
 ```bash
 cd demo
 npm ci
+npm start
+```
+
+This opens the web demo. Press **Start the demo** and follow the four steps on
+the page. You play the lender and both buyers, with real testnet transactions.
+
+To run the four cases above without a browser, in one to two minutes:
+
+```bash
 npm run demo
 ```
 
-What is simplified in the demo:
+What is simplified:
 
-- One script plays both the lender and the borrower. There is no real phone.
-- The money is TUSD, a test token the script creates. It has no value.
-- In cases 1, 2 and 4 the waiting times before a lock are set to zero, and
-  instalments are 10 seconds apart. In case 2 the unlock window is 5 seconds.
-  Case 3 uses the full 30 days.
-- Wallets normally stop a refused call before it is sent. The demo sends the
-  two refused calls anyway, so that the refusal is visible on the ledger.
+- The phone and the scooter are web pages. They use the real device kit.
+- The money is TUSD, a test token each run creates. It has no value.
+- UPI payments are simulated: the page holds a made-up payment company's key and
+  signs the receipt. The contract does check that signature.
+- The web demo runs on a fast clock: a 30-second wait stands for 30 days, and
+  10 seconds for a late hour. In the command-line demo, cases 1, 2 and 4 skip
+  the waits before a lock, and case 3 uses the full 30 days.
+- Test keys live in memory and are gone when you close the page.
+- Wallets normally stop a refused call before it is sent, and so does the web
+  demo. The command-line demo sends its two refused calls anyway, so that the
+  refusal is visible on the ledger.
 
-**The contract tests** need [Rust](https://rustup.rs). The right version is
-installed automatically from `rust-toolchain.toml`.
+### Tests
 
 ```bash
-cargo test
+cargo test                 # contract, needs Rust (rustup picks the version)
+cd kit && npm test         # device kit
+cd demo && npm test        # demo helpers
 ```
 
-**To build the contract**, you also need the
+To build the contract, you also need the
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0. The SHA-256
 of `target/wasm32v1-none/release/khula.wasm` should equal `wasmHash` in
 [testnet.json](testnet.json).
@@ -94,16 +120,22 @@ updates `testnet.json`.
 
 ## Limits
 
-- **The phone must cooperate.** The contract cannot stop a lender who locks the
-  phone with other software. The phone's own software has to obey only locks
+- **The device must cooperate.** The contract cannot stop a lender who locks the
+  device with other software. The device's own software has to obey only locks
   recorded here.
 - **The contract proves the code was published, not that the screen opened.**
-- **A wrong tip is not detected.** The phone must check that its tip matches the
+- **A wrong tip is not detected.** The device must check that its tip matches the
   contract before the borrower accepts.
 - **Receipts need trust.** For payments outside Stellar, the contract believes
   the payment company key chosen when the fleet was opened.
-- **The bond can run out.** Each lock sets aside a fixed number of hours. Beyond
+- **The bond can run out.** Each lock sets aside a fixed number of late units. Beyond
   that, compensation comes from free bond, and any shortfall is recorded as owed.
+- **A record can be gamed.** A lender can start again with a new address, or
+  lend to itself to collect on-time unlocks. A real service would have to tie
+  each address to a known lender.
+- **An unlock can need a second try.** If a late unit starts in the seconds
+  between preparing and running a transaction, it fails without any effect and
+  must be sent again. The demo does this by itself.
 - **The lender sets the policy.** It cannot change later, but the borrower must
   read it before accepting.
 

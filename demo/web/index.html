@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Khula: you paid, so it opens</title>
+    <meta name="description" content="A guarantee behind every remote lock, on Stellar." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="brand">Khula</p>
+        <h1>You paid, so it opens. If it opens late, you get paid.</h1>
+        <p class="lead">
+          Phones and scooters sold on instalments can be locked from far away. Khula puts the lender's
+          own money behind every lock. Play both sides here, with real transactions on Stellar testnet.
+        </p>
+      </div>
+      <div class="start">
+        <button id="start" class="primary">Start the demo</button>
+        <p id="progress" role="status">Takes about a minute to set up. No wallet, no real money.</p>
+      </div>
+    </header>
+
+    <section id="clock" class="guide" hidden>
+      <p>Demo clock: before a lock, 1 second stands for 1 day. After a payment, 10 seconds stand for 1 hour.</p>
+      <ol>
+        <li>As the lender, press Lock at once. The contract refuses.</li>
+        <li>When the instalment is overdue, send a notice, wait until a lock is allowed, and lock.</li>
+        <li>As the buyer, pay. Publish the scooter's code quickly, and leave the phone locked.</li>
+        <li>Watch the phone earn money. Then switch off its internet, publish its code, and type the code in.</li>
+      </ol>
+    </section>
+
+    <main id="stage" hidden>
+      <section class="lender" aria-labelledby="lender-title">
+        <h2 id="lender-title">Lender</h2>
+        <p class="money">Bond <strong id="bond">0</strong> TUSD, <span id="reserved">0</span> set aside for locked devices</p>
+        <div id="controls"></div>
+        <p class="note">No button is switched off by the rules. Try to cheat: the contract decides.</p>
+      </section>
+      <div id="devices" class="devices"></div>
+    </main>
+
+    <div class="below">
+      <section aria-labelledby="card-title">
+        <h2 id="card-title">Lender report card</h2>
+        <p>Check a lender before you buy. The numbers live in the contract, so the lender cannot edit them.</p>
+        <form id="lookup">
+          <label for="address">Lender's Stellar address</label>
+          <div class="row">
+            <input id="address" autocomplete="off" spellcheck="false" placeholder="G..." required />
+            <button>Check</button>
+          </div>
+        </form>
+        <div id="card" class="card" aria-live="polite"></div>
+      </section>
+      <section aria-labelledby="log-title">
+        <h2 id="log-title">What happened</h2>
+        <ol id="log" class="log"><li class="empty">Every step will appear here with its transaction.</li></ol>
+      </section>
+    </div>
+
+    <footer>
+      <p>
+        Not audited. TUSD is a test token with no value. The devices are web pages, and UPI payments are
+        simulated. <a id="contract" target="_blank" rel="noreferrer">See the contract</a>
+      </p>
+    </footer>
+
+    <template id="control-template">
+      <article class="control">
+        <h3></h3>
+        <p class="state"></p>
+        <div class="buttons">
+          <button data-do="notice">Send notice</button>
+          <button data-do="lock">Lock</button>
+          <button data-do="unlock">Publish code</button>
+          <button data-do="fake">Publish fake code</button>
+        </div>
+        <p class="code" hidden>Code for the borrower <code></code> <button data-do="copy" class="link">Copy</button></p>
+      </article>
+    </template>
+
+    <template id="device-template">
+      <section class="device">
+        <h2></h2>
+        <div class="frame"><div class="screen"></div></div>
+        <div class="buttons">
+          <button data-do="pay">Pay what is left</button>
+          <button data-do="upi">Pay by UPI (simulated)</button>
+          <button data-do="claim">Claim compensation</button>
+        </div>
+        <label class="switch"><input type="checkbox" checked data-do="net" /> Device has internet</label>
+        <form class="unlock">
+          <label>Type an unlock code
+            <input autocomplete="off" spellcheck="false" />
+          </label>
+          <button>Try code</button>
+        </form>
+        <p class="message" role="status"></p>
+      </section>
+    </template>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

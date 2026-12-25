@@ -4,106 +4,109 @@
     {
       "case": "Unlock in time: no compensation",
       "result": "Phone open, 0 TUSD compensation",
+      "lender": "GCXMJMPORH2XUHK2YAXVV4IH5I3D4GUMAUYOFNFXRI3MOQ2FA3N3OYOM",
       "steps": [
         {
           "label": "Lender opens a fleet",
-          "tx": "997b1bf81b529a1758a04a09d42ef4ff8a52c9d9f9110376e3c346bee1376866"
+          "tx": "988685acc79639b8b20815456775b49978048c64921f8d9412344e3943790858"
         },
         {
           "label": "Lender deposits the bond",
-          "tx": "8fca9c34fd8b5d74308389bf2754d221123ffaab30dd612192f81a7f72b1848d"
+          "tx": "2540a943a193ad8d0848b8068d51aa974796eb9a58dadc3296ab2757b238a5b3"
         },
         {
           "label": "Lender offers a loan",
-          "tx": "d07b393468f9902b5a97ca1272683f9c36bdc3ef09ba04903442df0ad4c90f85"
+          "tx": "6596b1523711c6fd8c63b194e74c03eacaddb89c5a7d440b448a51e8e92ed359"
         },
         {
           "label": "Borrower accepts",
-          "tx": "8494fbc4b5f55bae24a610a820cf876abf5897279396fdff656df194427de141"
+          "tx": "54ac4ce17ac257b75ed5bd2a3c8d1c74f136b606c779170bd6dd81d63a7dd6f9"
         },
         {
           "label": "Lender posts a notice",
-          "tx": "ba0795ad4a2a88a253efb37d6002d5c6a56e12849084ca01ddc93f313f2f9d32"
+          "tx": "8f8b955c67e2ac3be176c6e38b2634c25f90461d9665fe3ef68626030f3c82da"
         },
         {
           "label": "Lender locks the phone",
-          "tx": "bfdc1af2149eb02f47876f71d1ed3ab07b20a03c05d33d703338b54904e2e8a6"
+          "tx": "c0459cf6f6c885ba7ab895a2612246f8661365694766aa654f5602884b522a05"
         },
         {
           "label": "Borrower pays all that is left",
-          "tx": "22ef076a4f8604dc1f4e03dc4dc407070d82b10b2a80fb3a1073fa2d9eb62fc2"
+          "tx": "8518dd3179ff15d50f02b7c02d2a3e27f82c48f41afe4ca22ae8723f0776e806"
         },
         {
           "label": "Lender publishes the real code",
-          "tx": "8705c45592377d2ba11bdce528d402078a63d2a0dadc9a93765e9c175cc90ab2"
+          "tx": "1992d7b169e2bd4693a4d7362c52627770ce80d1cecc19289196235ce0b63580"
         }
       ]
     },
     {
       "case": "Late unlock: the borrower is compensated",
       "result": "Phone open, 3 TUSD paid from the lender's bond",
+      "lender": "GDBZ33AZAH5OL3456PF6FZ7MDP6QWABZC56R5CNGHAR25CIIUWDM6NXV",
       "steps": [
         {
           "label": "Lender opens a fleet",
-          "tx": "a6cf67fafa9c27b9c97be0653fccdc8785d9a0b10e9f89b5df7f992e9972f7cc"
+          "tx": "a46abb273f5867b74a5276f663660ff8e87b970355d07be336bb2c731ef0eae8"
         },
         {
           "label": "Lender deposits the bond",
-          "tx": "046dc1ccf23751409f5d0cab46ceb8b2327b38cecfc5202c01b1cf79cbd8408f"
+          "tx": "cf228391c7857b5f17838c4e755571d83d976c77eca406c6c2f0a6eff333ee73"
         },
         {
           "label": "Lender offers a loan",
-          "tx": "3528545a5cb29639c5ff4b14ae41bf06035570fb50d2e88291522040084d0c26"
+          "tx": "177113970f328827fc89f587ddf3996ed85f31cbe77792911e3d2bead2283b93"
         },
         {
           "label": "Borrower accepts",
-          "tx": "52f37788dade02daf8409ff1adfc1cc7daf34bba30707ca9eec8bed1ea07d433"
+          "tx": "6fdfe50d525b52fb80091dc169e71a67dd3677a9f0381440fbb61f6b790584ae"
         },
         {
           "label": "Lender posts a notice",
-          "tx": "55b1f62a6e4ff76883098d525993bd2f2c1b01c57aa01f96568486498100b582"
+          "tx": "ef6affb8ac293ed5b0627c8017f73186b8496b97574cd22279aabde15a0eb4a1"
         },
         {
           "label": "Lender locks the phone",
-          "tx": "2a814164d028f08c290606abe14b73d88d2c08a6146a365fbeb28f46313e0b3a"
+          "tx": "504b540395893fce599ac3dd29b56f66d47ef0ee7366de35a0f8de5036f59f5a"
         },
         {
           "label": "Borrower pays all that is left",
-          "tx": "3fec0e61eb82021fc7f1123996f14e89975eb16ee4a736d9e8900e1abc70f20e"
+          "tx": "fe3c4602360be645cba2ea5b326c187062184ac9fd4f97a4c3b9ecb4feaffed2"
         },
         {
           "label": "Lender publishes the code too late",
-          "tx": "790521a9381fd36c68a45d17595e93aaa20fa26618399af630c87b8421ebb124"
+          "tx": "82de82ad93b6aee2605241673a170d0ced6eddb95488a9b27faa713e61f18bda"
         }
       ]
     },
     {
       "case": "Lock before 30 days: refused",
       "result": "Refused with LockTooEarly, phone stayed open",
+      "lender": "GBZUXZSW4R7WLEVK2O5IUIXHMXNDPM2KQWRQ3RYCM5GHD2NLFO3YHFQK",
       "steps": [
         {
           "label": "Lender opens a fleet",
-          "tx": "f154d1680dd900ff786fa619f0b863e8c97aaf02f8778ec66c84c7ab91121131"
+          "tx": "1734884f5d6f34f6ccf58ff745639449776946f599831bf33c6b238d9821ccfe"
         },
         {
           "label": "Lender deposits the bond",
-          "tx": "4d335c99651a05a43483a431465e5a33bcd0797061e2dd2e789f4a35acda57a7"
+          "tx": "8ddb66f0eba61e901e0a790ee8248c4a09a5402fcd9c08a6908d91d9211975cb"
         },
         {
           "label": "Lender offers a loan",
-          "tx": "a4579153df49b21db5b28bae845cee5e276365ca2d5debcfc0d0762562632b25"
+          "tx": "ef47647538da355fd864b39b7162064058b1f2285d4ff878f90b785eb39d9903"
         },
         {
           "label": "Borrower accepts",
-          "tx": "d7662290896d2503a0dea4fa203048a05e64f9a948baca87e366dbc7d036802f"
+          "tx": "1a96ea8c166622943e15a3681dc22db0b19058f2f16259e6500695a9f68f7edf"
         },
         {
           "label": "Lender posts a notice",
-          "tx": "9a07021a977817b6a2fd5c416352e573a0963210864ae88a7f94b3c409e3d927"
+          "tx": "cf9022cb046e4693883b1bb7e1c35c1532fa7733817af3e62acb37c5c3a3027b"
         },
         {
           "label": "Lender tries to lock",
-          "tx": "a92fd500d61d4525ffb3bae3bb2ccf86b358f66ec7904366502a616da61b1888",
+          "tx": "0f70cbc9ff823cc8ab3d33f7c770adec74273a87997521001d7f44bc0b43569b",
           "refused": true
         }
       ]
@@ -111,43 +114,44 @@
     {
       "case": "Fake unlock code: refused",
       "result": "Fake code refused with WrongCode, real code accepted",
+      "lender": "GAQHK72DZL5AT67POGL2V4KARXJMSGISIXZODQZ73NFNM2YH7CAGRWLS",
       "steps": [
         {
           "label": "Lender opens a fleet",
-          "tx": "e25c4e08c4f8d82a8df61473ade1b76a1b940fa352fd71255a22ca28b88199de"
+          "tx": "7ceaa29a6c550dc507626e16984f3ee493f4e9e7bc4003943337acbe2b35fe56"
         },
         {
           "label": "Lender deposits the bond",
-          "tx": "f22f55634a3bfd3a3b8f768f08ae3089b308229555c79c21e260d4b3279b580c"
+          "tx": "da633a1370cea7f63dedde53cd0d6954a6ad6bd653097fe088c87671b2bae28f"
         },
         {
           "label": "Lender offers a loan",
-          "tx": "df1d5a813c7d042bcbccaa999d9f859de9d10d775c9d370a289924111c65efab"
+          "tx": "e42e5f3119af3bfcb3d4f5376dbd07b4099f6861393148468212d075e9344224"
         },
         {
           "label": "Borrower accepts",
-          "tx": "4c4c00eb46a06978cb1dd6d3bfc14dd49041d7625f0c4c8273b05f1581b12d2a"
+          "tx": "2460ca0c80fbb506f9d213b4afc1220f3ba0795eb4d9e8b61943fc9b51ed35a1"
         },
         {
           "label": "Lender posts a notice",
-          "tx": "97fb75a1f083cc1c90b65936a1fc7bec4badb6b90cc7f3d0a67c3da08682f1cc"
+          "tx": "e8b52c66e187b279950c9c7c900907bd0090a89950055fa30b6764a151d13115"
         },
         {
           "label": "Lender locks the phone",
-          "tx": "59cb647628b5d112d0888ef15fc0ff0fd67a0ae41f3aff5f11ee12fc0d1d835c"
+          "tx": "f6691f5942e88f6314e4732567320aca517c2d5ae877ac40fcc46830842a9b5a"
         },
         {
           "label": "Borrower pays all that is left",
-          "tx": "b8bfc5b9e29ea68dc3a04f00f0a26bb43e4870ce10cc0325ace12d84201a2e85"
+          "tx": "cc5d27151d31cf268a627af8e89ca748add19346d1be37a78a540404d39043b9"
         },
         {
           "label": "Lender publishes a fake code",
-          "tx": "f08b7cbfff8738406cfa68869912216bc9d15d406fae10c14b32992d0621b532",
+          "tx": "aa22bcf3ce99617a4153683475e1374eb72e5664bcf67db6f57b106b9db41c7e",
           "refused": true
         },
         {
           "label": "Lender publishes the real code",
-          "tx": "cbb7cdbdcbfdfa652b808515846f377273d775847911b7b4256c9317c1150aa0"
+          "tx": "ad75cc52428c8fa2223d9f42756c9d960836ff042c807910d9b039b84d01196e"
         }
       ]
     }
