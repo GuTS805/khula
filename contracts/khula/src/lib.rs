@@ -1,11 +1,12 @@
 #![no_std]
-//! Khula: a phone bought on instalments that must open when you pay.
+//! Khula: a device bought on instalments must open when you pay.
 //!
 //! A lender locks bond money in this contract. The contract refuses a lock that
 //! comes too early or without notice. Once the borrower has paid what is
 //! overdue, a clock starts. The lender stops it by publishing the unlock code,
-//! which is also what opens the phone. Every started hour past the allowed
-//! window pays the borrower from the bond.
+//! which is also what opens the device. Every started late unit (an hour, say)
+//! past the allowed window pays the borrower from the bond. The contract keeps a
+//! public record of how each lender behaved.
 
 mod types;
 
@@ -18,7 +19,6 @@ use soroban_sdk::{
     contract, contractimpl, token::TokenClient, xdr::ToXdr, Address, Bytes, BytesN, Env,
 };
 
-const HOUR: u64 = 3_600;
 const DAY_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * DAY_LEDGERS;
 const TTL_EXTEND: u32 = 120 * DAY_LEDGERS;
@@ -50,8 +50,10 @@ impl Khula {
         lender.require_auth();
         let durations_ok = policy.lock_after <= MAX_DURATION
             && policy.notice_period <= MAX_DURATION
-            && policy.unlock_window <= MAX_DURATION;
-        if !durations_ok || policy.comp_per_hour <= 0 || policy.reserve_hours == 0 {
+            && policy.unlock_window <= MAX_DURATION
+            && policy.late_unit > 0
+            && policy.late_unit <= MAX_DURATION;
+        if !durations_ok || policy.comp_per_unit <= 0 || policy.reserve_units == 0 {
             return Err(Error::InvalidPolicy);
         }
         if env.storage().persistent().has(&DataKey::Fleet(id)) {
@@ -102,7 +104,7 @@ impl Khula {
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
-        // Compensation can still grow while a paid-up phone is locked.
+        // Compensation can still grow while a paid-up device is locked.
         if fleet.pending > 0 || fleet.owed > 0 {
             return Err(Error::BondInUse);
         }
@@ -177,7 +179,7 @@ impl Khula {
             notice_at: None,
             locked_at: 0,
             cured_at: 0,
-            hours_credited: 0,
+            units_credited: 0,
             reserve: 0,
             comp_total: 0,
             owed: 0,
@@ -213,7 +215,7 @@ impl Khula {
         Ok(())
     }
 
-    /// Locks the phone, if the policy allows it and the bond can back it.
+    /// Locks the device, if the policy allows it and the bond can back it.
     pub fn lock(env: Env, loan_id: u64) -> Result<(), Error> {
         let mut loan = load_loan(&env, loan_id)?;
         let mut fleet = load_fleet(&env, loan.fleet_id)?;
@@ -240,8 +242,8 @@ impl Khula {
         }
         let reserve = fleet
             .policy
-            .comp_per_hour
-            .saturating_mul(fleet.policy.reserve_hours as i128)
+            .comp_per_unit
+            .saturating_mul(fleet.policy.reserve_units as i128)
             .min(loan.terms.principal - loan.comp_total);
         // Past the cap a late unlock would cost the lender nothing.
         if reserve == 0 {
@@ -254,11 +256,12 @@ impl Khula {
         loan.reserve = reserve;
         loan.locked_at = now;
         loan.cured_at = 0;
-        loan.hours_credited = 0;
+        loan.units_credited = 0;
         loan.status = Status::Locked;
         save_fleet(&env, loan.fleet_id, &fleet);
         save_loan(&env, loan_id, &loan);
-        PhoneLocked { loan_id, at: now }.publish(&env);
+        update_record(&env, &fleet.lender, |r| r.locks += 1);
+        DeviceLocked { loan_id, at: now }.publish(&env);
         Ok(())
     }
 
@@ -328,7 +331,7 @@ impl Khula {
     }
 
     /// Publishes the next unlock code. Only the real code is accepted. If the
-    /// borrower had already paid, late hours are compensated here.
+    /// borrower had already paid, late time is compensated here.
     pub fn unlock(env: Env, loan_id: u64, code: BytesN<16>) -> Result<(), Error> {
         let mut loan = load_loan(&env, loan_id)?;
         if loan.status != Status::Locked && loan.status != Status::UnlockPending {
@@ -341,6 +344,15 @@ impl Khula {
         if loan.status == Status::UnlockPending {
             settle(&env, loan_id, &mut loan, &mut fleet);
             fleet.pending -= 1;
+            let late = loan.units_credited > 0;
+            update_record(&env, &fleet.lender, |r| {
+                r.waiting -= 1;
+                if late {
+                    r.late += 1;
+                } else {
+                    r.on_time += 1;
+                }
+            });
         }
         fleet.reserved -= loan.reserve;
         loan.reserve = 0;
@@ -353,7 +365,7 @@ impl Khula {
         };
         save_fleet(&env, loan.fleet_id, &fleet);
         save_loan(&env, loan_id, &loan);
-        PhoneUnlocked {
+        DeviceUnlocked {
             loan_id,
             code,
             at: env.ledger().timestamp(),
@@ -363,7 +375,7 @@ impl Khula {
     }
 
     /// Pays the borrower whatever compensation is due now. Works while the
-    /// phone is still locked, so a lender gains nothing by staying silent.
+    /// device is still locked, so a lender gains nothing by staying silent.
     /// Anyone may call it; the money always goes to the borrower.
     pub fn claim(env: Env, loan_id: u64) -> Result<i128, Error> {
         let mut loan = load_loan(&env, loan_id)?;
@@ -387,7 +399,12 @@ impl Khula {
         load_loan(&env, loan_id)
     }
 
-    /// What the phone asks. It must stay open unless this returns true.
+    /// How a lender has treated paid-up borrowers, over all of its fleets.
+    pub fn get_record(env: Env, lender: Address) -> Record {
+        load_record(&env, &lender)
+    }
+
+    /// What the device asks. It must stay open unless this returns true.
     pub fn is_locked(env: Env, loan_id: u64) -> Result<bool, Error> {
         let status = load_loan(&env, loan_id)?.status;
         Ok(status == Status::Locked || status == Status::UnlockPending)
@@ -446,6 +463,7 @@ fn apply_payment(
             loan.status = Status::UnlockPending;
             loan.cured_at = now;
             fleet.pending += 1;
+            update_record(env, &fleet.lender, |r| r.waiting += 1);
         } else if loan.status == Status::Active && loan.paid == loan.terms.count {
             loan.status = Status::Closed;
         }
@@ -461,33 +479,39 @@ fn apply_payment(
     Ok(())
 }
 
-/// Started hours past the unlock window.
-fn late_hours(loan: &Loan, fleet: &Fleet, now: u64) -> u64 {
+/// Started late units past the unlock window.
+fn late_units(loan: &Loan, fleet: &Fleet, now: u64) -> u64 {
     if loan.status != Status::UnlockPending {
         return 0;
     }
     now.saturating_sub(loan.cured_at + fleet.policy.unlock_window)
-        .div_ceil(HOUR)
+        .div_ceil(fleet.policy.late_unit)
 }
 
-/// Credits new late hours and pays the borrower. Returns the amount sent.
+/// Credits new late units and pays the borrower. Returns the amount sent.
 ///
 /// Money comes from this loan's reserve, then from free bond. What the bond
 /// cannot cover stays in `owed`. If the borrower's account cannot receive the
 /// token, the money is set aside in `credit`, so a failed transfer can never
 /// block an unlock or freeze the lender's bond.
 fn settle(env: &Env, loan_id: u64, loan: &mut Loan, fleet: &mut Fleet) -> i128 {
-    let hours = late_hours(loan, fleet, env.ledger().timestamp());
-    let new_hours = hours.saturating_sub(loan.hours_credited);
+    let units = late_units(loan, fleet, env.ledger().timestamp());
+    let new_units = units.saturating_sub(loan.units_credited);
     let new = fleet
         .policy
-        .comp_per_hour
-        .saturating_mul(new_hours as i128)
+        .comp_per_unit
+        .saturating_mul(new_units as i128)
         .min(loan.terms.principal - loan.comp_total);
-    loan.hours_credited += new_hours;
+    loan.units_credited += new_units;
     loan.comp_total += new;
     loan.owed += new;
     fleet.owed += new;
+    if new_units > 0 {
+        update_record(env, &fleet.lender, |r| {
+            r.late_units += new_units;
+            r.compensation += new;
+        });
+    }
 
     let from_reserve = loan.owed.min(loan.reserve);
     let from_free = (loan.owed - from_reserve).min(fleet.bond - fleet.reserved);
@@ -537,6 +561,19 @@ fn load_loan(env: &Env, id: u64) -> Result<Loan, Error> {
         .persistent()
         .get(&DataKey::Loan(id))
         .ok_or(Error::NotFound)
+}
+
+fn load_record(env: &Env, lender: &Address) -> Record {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Record(lender.clone()))
+        .unwrap_or_default()
+}
+
+fn update_record(env: &Env, lender: &Address, change: impl FnOnce(&mut Record)) {
+    let mut record = load_record(env, lender);
+    change(&mut record);
+    save(env, &DataKey::Record(lender.clone()), &record);
 }
 
 fn save_loan(env: &Env, id: u64, loan: &Loan) {

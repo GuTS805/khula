@@ -1,0 +1,9 @@
+{
+  "name": "khula-device-kit",
+  "version": "0.1.0",
+  "description": "Lets a financed device check Khula unlock codes by itself, without internet",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./index.js",
+  "scripts": { "test": "node --test" }
+}

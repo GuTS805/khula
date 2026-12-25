@@ -13,6 +13,7 @@ use soroban_sdk::{
 };
 use std::vec::Vec as StdVec;
 
+const HOUR: u64 = 3_600;
 const DAY: u64 = 86_400;
 const T0: u64 = 1_800_000_000;
 const CODES: u32 = 4;
@@ -41,8 +42,9 @@ fn policy() -> Policy {
         lock_after: 30 * DAY,
         notice_period: 7 * DAY,
         unlock_window: HOUR,
-        comp_per_hour: RATE,
-        reserve_hours: 24,
+        late_unit: HOUR,
+        comp_per_unit: RATE,
+        reserve_units: 24,
     }
 }
 
@@ -168,6 +170,10 @@ impl Setup {
         assert_eq!(fleet.owed, loan.owed);
         assert!(loan.comp_total <= loan.terms.principal);
         assert_eq!(fleet.pending, (loan.status == Status::UnlockPending) as u32);
+        let record = self.client.get_record(&self.lender);
+        assert_eq!(record.waiting, fleet.pending);
+        assert_eq!(record.compensation, loan.comp_total);
+        assert!(record.on_time + record.late + record.waiting <= record.locks);
     }
 }
 
@@ -337,7 +343,7 @@ fn lock_needs_a_bond_behind_it() {
 }
 
 #[test]
-fn bond_cannot_be_pulled_from_under_a_locked_phone() {
+fn bond_cannot_be_pulled_from_under_a_locked_device() {
     let s = Setup::new();
     s.lock();
     let free = BOND - 24 * RATE;
@@ -428,7 +434,7 @@ fn each_lock_uses_a_fresh_code_until_none_are_left() {
 // ------------------------------------------------------------------- payments
 
 #[test]
-fn a_fully_paid_phone_can_never_be_locked() {
+fn a_fully_paid_device_can_never_be_locked() {
     let s = Setup::new();
     s.client.pay(&s.borrower, &s.loan, &12);
     assert_eq!(s.status(), Status::Closed);
@@ -553,6 +559,86 @@ fn receipts_need_a_signer() {
     );
 }
 
+// -------------------------------------------------------------- lender record
+
+fn record(locks: u32, on_time: u32, late: u32, waiting: u32, late_units: u64) -> Record {
+    Record {
+        locks,
+        on_time,
+        late,
+        waiting,
+        late_units,
+        compensation: late_units as i128 * RATE,
+    }
+}
+
+#[test]
+fn the_record_follows_every_lock() {
+    let s = Setup::new();
+    let now = || s.client.get_record(&s.lender);
+    assert_eq!(now(), record(0, 0, 0, 0, 0));
+    s.lock();
+    assert_eq!(now(), record(1, 0, 0, 0, 0));
+    s.client.pay(&s.borrower, &s.loan, &1);
+    assert_eq!(now(), record(1, 0, 0, 1, 0));
+    s.skip(HOUR);
+    s.client.unlock(&s.loan, &s.code(1));
+    assert_eq!(now(), record(1, 1, 0, 0, 0));
+
+    // A second device in a new fleet adds to the same lender's record.
+    let (fleet, loan) = (71, 81);
+    let chain = make_chain(&s.env, 6);
+    s.client
+        .create_fleet(&fleet, &s.lender, &s.asset.address(), &policy(), &None);
+    s.client.deposit_bond(&s.lender, &fleet, &BOND);
+    s.client
+        .offer_loan(&loan, &fleet, &s.borrower, &terms(&chain));
+    s.client.accept_loan(&loan);
+    s.skip(PERIOD + 1);
+    s.client.post_notice(&loan);
+    s.skip(30 * DAY - 1);
+    s.client.lock(&loan);
+    s.client.pay(&s.borrower, &loan, &1);
+    s.skip(HOUR + 2 * HOUR);
+    s.client.unlock(&loan, &chain[CODES as usize - 1]);
+    assert_eq!(now(), record(2, 1, 1, 0, 2));
+    assert_eq!(
+        s.client.get_record(&s.borrower),
+        record(0, 0, 0, 0, 0),
+        "others have a clean record"
+    );
+}
+
+#[test]
+fn a_silent_lender_cannot_hide_in_the_record() {
+    let s = Setup::new();
+    s.lock_and_pay();
+    s.skip(HOUR + 5 * HOUR);
+    s.client.claim(&s.loan);
+    assert_eq!(s.client.get_record(&s.lender), record(1, 0, 0, 1, 5));
+}
+
+#[test]
+fn opening_before_payment_is_not_counted_as_on_time() {
+    let s = Setup::new();
+    s.lock();
+    s.client.unlock(&s.loan, &s.code(1));
+    assert_eq!(s.client.get_record(&s.lender), record(1, 0, 0, 0, 0));
+}
+
+#[test]
+fn the_late_unit_can_be_shorter_than_an_hour() {
+    let quick = Policy {
+        unlock_window: 15,
+        late_unit: 10,
+        ..policy()
+    };
+    let s = Setup::with(quick, BOND);
+    s.lock_and_pay();
+    s.skip(15 + 21); // two full units late, third started
+    assert_eq!(s.client.claim(&s.loan), 3 * RATE);
+}
+
 // --------------------------------------------------------- setup and authority
 
 #[test]
@@ -596,11 +682,19 @@ fn bad_input_is_refused() {
     let s = Setup::new();
     let bad_policies = [
         Policy {
-            comp_per_hour: 0,
+            comp_per_unit: 0,
             ..policy()
         },
         Policy {
-            reserve_hours: 0,
+            reserve_units: 0,
+            ..policy()
+        },
+        Policy {
+            late_unit: 0,
+            ..policy()
+        },
+        Policy {
+            late_unit: u64::MAX,
             ..policy()
         },
         Policy {
@@ -724,7 +818,7 @@ fn strangers_cannot_act_for_the_lender_or_borrower() {
 fn random_run(seed: u64) -> [u32; 3] {
     // A small reserve, so that long delays also run into free bond and debt.
     let small_reserve = Policy {
-        reserve_hours: 4,
+        reserve_units: 4,
         ..policy()
     };
     let s = Setup::with(small_reserve, 1_000 + (seed as i128 % 5) * 2_000);

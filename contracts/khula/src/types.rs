@@ -5,6 +5,7 @@ use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN};
 pub enum DataKey {
     Fleet(u64),
     Loan(u64),
+    Record(Address),
 }
 
 /// Lock rules of a fleet, in seconds and token units. Fixed at creation.
@@ -17,10 +18,12 @@ pub struct Policy {
     pub notice_period: u64,
     /// How long the lender has to unlock once the borrower has paid.
     pub unlock_window: u64,
-    /// Compensation for each started hour after that window.
-    pub comp_per_hour: i128,
-    /// Hours of compensation set aside from the bond for each locked phone.
-    pub reserve_hours: u32,
+    /// Length of one late unit after that window, for example an hour.
+    pub late_unit: u64,
+    /// Compensation for each started late unit.
+    pub comp_per_unit: i128,
+    /// Late units set aside from the bond for each locked device.
+    pub reserve_units: u32,
 }
 
 #[contracttype]
@@ -33,11 +36,11 @@ pub struct Fleet {
     pub receipt_signer: Option<BytesN<32>>,
     /// Bond money held here, including `reserved`.
     pub bond: i128,
-    /// Part of the bond set aside for phones that are locked now.
+    /// Part of the bond set aside for devices that are locked now.
     pub reserved: i128,
     /// Compensation the bond could not cover yet.
     pub owed: i128,
-    /// Phones whose borrower has paid but which are still locked.
+    /// Devices whose borrower has paid but which are still locked.
     pub pending: u32,
     /// Instalments waiting for the lender to collect.
     pub collected: i128,
@@ -52,7 +55,7 @@ pub struct Terms {
     pub count: u32,
     /// Seconds between instalments.
     pub period: u64,
-    /// End of the phone's code chain. The phone shows the same value.
+    /// End of the device's code chain. The device shows the same value.
     pub tip: BytesN<16>,
     /// Codes in the chain, one for each lock.
     pub codes: u32,
@@ -68,7 +71,7 @@ pub enum Status {
     Locked = 2,
     /// The borrower has paid. The clock runs until the lender unlocks.
     UnlockPending = 3,
-    /// Fully paid. This phone can never be locked again.
+    /// Fully paid. This device can never be locked again.
     Closed = 4,
 }
 
@@ -87,8 +90,8 @@ pub struct Loan {
     pub notice_at: Option<u64>,
     pub locked_at: u64,
     pub cured_at: u64,
-    /// Late hours of the current lock already turned into compensation.
-    pub hours_credited: u64,
+    /// Late units of the current lock already turned into compensation.
+    pub units_credited: u64,
     /// This loan's share of `Fleet::reserved`.
     pub reserve: i128,
     /// Compensation earned over the life of the loan.
@@ -97,6 +100,23 @@ pub struct Loan {
     pub owed: i128,
     /// Funded, but the borrower's account could not receive it yet.
     pub credit: i128,
+}
+
+/// A lender's public history. Only locks where the borrower paid while locked
+/// count as on time or late.
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Record {
+    pub locks: u32,
+    /// Unlocked within the allowed window after payment.
+    pub on_time: u32,
+    /// Unlocked after the window.
+    pub late: u32,
+    /// Paid up, but still locked now.
+    pub waiting: u32,
+    pub late_units: u64,
+    /// Compensation earned by borrowers, in token units.
+    pub compensation: i128,
 }
 
 #[contracterror]
@@ -167,7 +187,7 @@ pub struct NoticePosted {
 }
 
 #[contractevent]
-pub struct PhoneLocked {
+pub struct DeviceLocked {
     #[topic]
     pub loan_id: u64,
     pub at: u64,
@@ -185,7 +205,7 @@ pub struct PaymentRecorded {
 }
 
 #[contractevent]
-pub struct PhoneUnlocked {
+pub struct DeviceUnlocked {
     #[topic]
     pub loan_id: u64,
     pub code: BytesN<16>,

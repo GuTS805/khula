@@ -22,8 +22,9 @@ const PERIOD = 10n; // seconds between instalments, so the demo is quick
 const LOCK_TOO_EARLY = 7;
 const WRONG_CODE = 12;
 
+const HOUR = 3_600n;
 const COMP_PER_HOUR = 3n * TUSD;
-const REAL_RULES = { lock_after: 30n * DAY, notice_period: 7n * DAY, unlock_window: 3_600n };
+const REAL_RULES = { lock_after: 30n * DAY, notice_period: 7n * DAY, unlock_window: HOUR, late_unit: HOUR };
 const FAST_LOCK = { ...REAL_RULES, lock_after: 0n, notice_period: 0n };
 const FAST_LOCK_AND_CLOCK = { ...FAST_LOCK, unlock_window: 5n };
 
@@ -52,7 +53,7 @@ async function overdueLoan(base, money, lenderKey, borrowerKey, rules) {
     id: fleetId,
     lender: lenderKey.publicKey(),
     token: money.token,
-    policy: { ...rules, comp_per_hour: COMP_PER_HOUR, reserve_hours: 24 },
+    policy: { ...rules, comp_per_unit: COMP_PER_HOUR, reserve_units: 24 },
     receipt_signer: undefined,
   });
   await lender("Lender deposits the bond", "deposit_bond", {
@@ -93,6 +94,7 @@ async function overdueLoan(base, money, lenderKey, borrowerKey, rules) {
     code,
     ids: { fleetId, loanId },
     isLocked: () => read(clientFor(base, borrowerKey), "is_locked", { loan_id: loanId }),
+    record: () => read(clientFor(base, borrowerKey), "get_record", { lender: lenderKey.publicKey() }),
     balance: () => read(tokenClient, "balance", { id: borrowerKey.publicKey() }),
     lockThenPay: async () => {
       await lender("Lender locks the phone", "lock", { loan_id: loanId });
@@ -135,6 +137,8 @@ const cases = [
       check(!(await s.isLocked()), "the phone is open");
       const paid = (await s.balance()) - before;
       check(paid === COMP_PER_HOUR, `one started hour was paid, got ${paid}`);
+      const record = await s.record();
+      check(record.late === 1 && record.on_time === 0, "the lender's public record shows it");
       return `Phone open, ${paid / TUSD} TUSD paid from the lender's bond`;
     },
   },
