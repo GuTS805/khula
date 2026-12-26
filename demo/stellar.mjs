@@ -50,7 +50,7 @@ async function submit(tx) {
   if (sent.status !== "PENDING") {
     throw new Error(`Transaction ${sent.hash} was not accepted: ${sent.status}`);
   }
-  const final = await server.pollTransaction(sent.hash, { attempts: 40, sleepStrategy: () => 1000 });
+  const final = await server.pollTransaction(sent.hash, { attempts: 80, sleepStrategy: () => 500 });
   if (final.status === "NOT_FOUND") throw new Error(`Transaction ${sent.hash} did not finish`);
   return { hash: sent.hash, final };
 }
@@ -155,18 +155,13 @@ export async function call(client, method, args, attempts = 3) {
     throwIfRefused(method, assembled.simulation.error);
     throw new Error(`${method} failed: ${assembled.simulation.error}`);
   }
-  const sent = await assembled.signAndSend();
-  const final = sent.getTransactionResponse;
-  if (final?.status === "FAILED" && attempts > 1) return call(client, method, args, attempts - 1);
-  if (final?.status !== "SUCCESS") {
-    throw new Error(`${method} failed: ${txLink(sent.sendTransactionResponse?.hash)}`);
-  }
-  const result = sent.result;
-  return {
-    hash: sent.sendTransactionResponse.hash,
-    fee: BigInt(final.resultXdr.feeCharged),
-    value: result?.unwrap ? result.unwrap() : result,
-  };
+  // The SDK's own signAndSend waits longer after each look, so it can notice a
+  // finished transaction seconds late. `submit` looks twice a second.
+  await assembled.sign();
+  const { hash, final } = await submit(assembled.signed);
+  if (final.status === "FAILED" && attempts > 1) return call(client, method, args, attempts - 1);
+  if (final.status !== "SUCCESS") throw new Error(`${method} failed: ${txLink(hash)}`);
+  return { hash, fee: BigInt(final.resultXdr.feeCharged) };
 }
 
 /** Reads a view without sending a transaction. */

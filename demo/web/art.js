@@ -50,7 +50,7 @@ export const jar = (id) => `
   <rect x="20" y="8" width="80" height="18" rx="6" fill="#2f5bd0" stroke="#2b1734" stroke-width="4"/>
 </svg>`;
 
-const lock = `
+export const lock = `
 <svg class="lock" viewBox="0 0 48 52" aria-hidden="true">
   <path class="bow" d="M13 25V16a11 11 0 0 1 22 0v9"/><rect x="5" y="24" width="38" height="25" rx="7"/><circle class="hole" cx="24" cy="36" r="4"/>
 </svg>`;

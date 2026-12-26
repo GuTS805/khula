@@ -13,8 +13,7 @@ const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const TICK_MS = 250;
 const CLOCK_SYNC_MS = 5000;
-const SETUP_STEPS = 4;
-const JAR_FILLED = 3; // the setup step after which the bond is in the contract
+const SETUP_STEPS = 3;
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -53,18 +52,30 @@ function note({ text, method, fee, link, refused }) {
   setText($("count"), String(sent));
 }
 
+/** The accounts and the lender's rules. Made once, for all rounds. */
+function openSession() {
+  session ??= import("./session.js")
+    .then((module) => {
+      chain = module;
+      return module.Session.open(note, () => {
+        if (round && !round.deal) round.steps = Math.max(round.steps, 1);
+        draw();
+      });
+    })
+    .catch((error) => {
+      session = null;
+      throw error;
+    });
+  return session;
+}
+
 /** Gets the accounts, the jar and the offer ready while the intro is read. */
 async function prepare(mine) {
   const onStep = () => {
     mine.steps++;
     draw();
   };
-  chain ??= await import("./session.js");
-  session ??= chain.Session.open(note, onStep).catch((error) => {
-    session = null;
-    throw error;
-  });
-  const ready = await session;
+  const ready = await openSession();
   if (mine !== round) return; // left before it began
   mine.steps = 2;
   mine.deal = await ready.offer(mine.thing, onStep);
@@ -246,6 +257,7 @@ function show(mine, s) {
   $("net").hidden = !deal?.device.locked || s.key === "end";
   setText($("net"), online ? `Switch off the ${mine.thing}'s internet` : `Switch the ${mine.thing}'s internet back on`);
   $("net").disabled = Boolean(mine.busy);
+  $("pair").hidden = !deal || mine.thing !== "phone" || s.done === true;
 }
 
 /** Rebuilds the buttons only when they change, so a click is never lost. */
@@ -277,8 +289,8 @@ function showActions(mine, actions) {
 
 function showMoney(mine) {
   const { deal } = mine;
-  const filled = deal?.fleet || mine.steps >= JAR_FILLED;
-  const bond = deal?.fleet ? deal.fleet.bond : filled ? BOND : 0n;
+  const filled = Boolean(deal?.fleet);
+  const bond = deal?.fleet?.bond ?? 0n;
   const received = deal?.loan ? deal.loan.comp_total - deal.loan.owed - deal.loan.credit : 0n;
   setText($("bond"), filled ? `Jar: ${dollars(bond)}` : "Filling the jar");
   $("lender").style.setProperty("--level", String(Number(bond) / Number(BOND)));
@@ -406,6 +418,22 @@ $("actions").addEventListener("click", (event) => {
   const id = event.target.closest("button")?.dataset.do;
   if (id) press(id);
 });
+// The first sign of a visitor starts the setup, which takes a while.
+for (const sign of ["pointermove", "pointerdown", "keydown", "scroll"])
+  addEventListener(sign, () => openSession().catch(() => {}), { once: true, passive: true });
+
+$("pair").addEventListener("click", async () => {
+  const { deal } = round;
+  const link = new URL(`phone.html#${deal.link}`, location.href).href;
+  const { default: qrcode } = await import("qrcode-generator");
+  const code = qrcode(0, "M");
+  code.addData(link);
+  code.make();
+  $("qr").innerHTML = code.createSvgTag({ scalable: true, margin: 2 });
+  $("pair-link").href = link;
+  $("pairing").showModal();
+});
+
 $("net").addEventListener("click", async () => {
   const mine = round;
   if (mine.busy) return;

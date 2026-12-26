@@ -71,12 +71,12 @@ export class Session {
 
   /** Creates the accounts and the jar. `onStep` is called after each step. */
   static async open(record, onStep) {
-    const [khula, { issuer, holders, asset, token }] = await Promise.all([loadKhula(), createHolders(2, "10000")]);
+    const [khula, { issuer, holders, asset, token }] = await Promise.all([loadKhula(), createHolders(3, "10000")]);
     onStep();
     const session = new Session();
     session.record = record;
     session.upi = Keypair.random();
-    [session.lender, session.buyer] = holders.map((keypair) => new Person(khula, keypair));
+    [session.lender, session.savings, session.buyer] = holders.map((keypair) => new Person(khula, keypair));
     session.fleetId = randomId();
     await Promise.all([
       deployToken(issuer, asset),
@@ -113,25 +113,27 @@ export class Session {
   }
 
   async #offer(thing, onStep) {
-    const { lender, buyer, fleetId } = this;
+    const { lender, savings, buyer, fleetId } = this;
     const fleet = await read(lender.client, "get_fleet", { fleet_id: fleetId });
     const missing = BOND - (fleet.bond - fleet.reserved);
-    if (missing > 0n) {
-      await this.#send(`The lender put ${dollars(missing)} in the jar`, lender, "deposit_bond", {
-        from: lender.address,
-        fleet_id: fleetId,
-        amount: missing,
-      });
-    }
-    onStep();
+    // The jar is filled from the lender's second account, so that this and the
+    // offer can go out together. One account sends one transaction at a time.
+    const filled = missing > 0n
+      ? this.#send(`The lender put ${dollars(missing)} in the jar`, savings, "deposit_bond", {
+          from: savings.address,
+          fleet_id: fleetId,
+          amount: missing,
+        })
+      : Promise.resolve();
     const { tip, codes } = await makeCodes(TERMS.codes);
     const loanId = randomId();
-    await this.#send(`The lender offered a loan for the ${thing}`, lender, "offer_loan", {
+    const offered = this.#send(`The lender offered a loan for the ${thing}`, lender, "offer_loan", {
       id: loanId,
       fleet_id: fleetId,
       borrower: buyer.address,
       terms: { ...TERMS, tip: hexToBytes(tip) },
     });
+    await Promise.all([filled, offered]);
     const deal = new Deal(this, thing, loanId, new Device(tip), codes[0]);
     await deal.refresh();
     onStep();
@@ -140,6 +142,37 @@ export class Session {
 
   /** For `Deal`: sends one step and notes it down. */
   step = (...args) => this.#send(...args);
+}
+
+/** What the contract says about a loan now, and how strict its lock may be. */
+async function readLoan(client, loanId) {
+  const args = { loan_id: loanId };
+  const [loan, level] = await Promise.all([
+    read(client, "get_loan", args),
+    read(client, "lock_level", args),
+    syncClock(),
+  ]);
+  return { loan, level };
+}
+
+/** Lets a device do what the contract says. */
+function follow(device, { loan, level }) {
+  const locked = loan.status === STATUS.Locked || loan.status === STATUS.UnlockPending;
+  return device.sync({ locked, full: level === LOCK_LEVEL.Full, tip: bytesToHex(loan.tip) });
+}
+
+/** A real phone that plays the device. It only reads, through its own connection. */
+export class PairedPhone {
+  constructor(link) {
+    const [loanId, tip] = link.split(".");
+    this.loanId = BigInt(loanId);
+    this.device = new Device(tip);
+  }
+  async refresh() {
+    const state = await readLoan(await loadKhula(), this.loanId);
+    await follow(this.device, state);
+    this.loan = state.loan;
+  }
 }
 
 /** One loan and its device, from the offer until it is paid off. */
@@ -155,22 +188,20 @@ export class Deal {
     this.#code = code;
     this.thing = thing;
     this.device = device;
+    /** What another phone needs to follow this loan. Nothing in it is secret. */
+    this.link = `${id}.${device.tip}`;
   }
 
   /** Reads the contract and lets the device follow it, if it is online. */
   async refresh() {
     const { lender, buyer, fleetId } = this.#session;
-    const [fleet, loan, level] = await Promise.all([
+    const [fleet, state] = await Promise.all([
       read(lender.client, "get_fleet", { fleet_id: fleetId }),
-      read(buyer.client, "get_loan", { loan_id: this.#id }),
-      read(buyer.client, "lock_level", { loan_id: this.#id }),
-      syncClock(),
+      readLoan(buyer.client, this.#id),
     ]);
     this.fleet = fleet;
-    this.loan = loan;
-    if (this.offline) return;
-    const locked = loan.status === STATUS.Locked || loan.status === STATUS.UnlockPending;
-    await this.device.sync({ locked, full: level === LOCK_LEVEL.Full, tip: bytesToHex(loan.tip) });
+    this.loan = state.loan;
+    if (!this.offline) await follow(this.device, state);
   }
 
   #by(person, text, method, args = {}) {

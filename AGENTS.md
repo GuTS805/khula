@@ -7,8 +7,10 @@ setting. All of it runs on Stellar testnet.
 
 1. Open https://guts805.github.io/khula/ and pick **A phone**.
 2. As the lender, try to lock the phone at once. The contract refuses.
-3. After the lock, pay as Asha, then keep her waiting. The jar pays her.
-4. Open **Proof** below the story. Each step links to its transaction.
+3. Choose **Use your own phone as Asha's phone** and scan the code. Your phone now
+   follows the contract by itself.
+4. After the lock, pay as Asha, then keep her waiting. The jar pays her.
+5. Open **Proof** below the story. Each step links to its transaction.
 
 ## In a clone
 
@@ -41,6 +43,6 @@ The deployed contract is `CDO5ZB5CYOO3R4FL44VAOTZLWKMXOS5ACYQTSS3QLFNOORASB7ZXH4
 
 ## What is not real
 
-The phone is a drawing that runs the real device kit. UPI, SMS and the money are
+The phone is a drawing or a web page that runs the real device kit. UPI, SMS and the money are
 simulated. No lender uses Khula, and it has not been audited. See **Limits** in the
 [README](README.md#limits).

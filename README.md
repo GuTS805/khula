@@ -55,7 +55,7 @@ a few minutes, see [AGENTS.md](AGENTS.md).
 |---|---|
 | Smart contract, with the lender record | Done, with tests, on testnet |
 | Device kit | Done, with tests |
-| Web demo: a playable story with a phone or a scooter, and the lender's record | Done, [live](https://guts805.github.io/khula/) |
+| Web demo: a playable story with a phone or a scooter, a real phone that follows it, and the lender's record | Done, [live](https://guts805.github.io/khula/) |
 | Command-line demo | Done |
 | Real device, real UPI payments, real lender | Not done |
 
@@ -96,6 +96,13 @@ is late, and the bond, shown as a jar, pays her:
 | Locked | Paid, and the lender is late | Open, and compensated |
 |---|---|---|
 | ![Asha's phone is locked, but calls still work until 60 days have passed](docs/locked.png) | ![The lender is late and Asha has earned 3 dollars](docs/late.png) | ![The phone is open and Asha got 3 dollars from the jar](docs/open.png) |
+
+**Use a real phone.** During the story, choose *Use your own phone as Asha's
+phone* and scan the QR code. A page on your phone then runs the device kit and
+asks the contract through its own connection. It locks, eases and opens with the
+story, and shows which functions stay on:
+
+![A phone running the page: locked, with SOS, calls and SMS still on and games off](docs/phone.png)
 
 A loan never pays more compensation than the amount lent. A fully paid device
 can never be locked again.
@@ -182,7 +189,8 @@ The demo's parts, in [demo/web](demo/web):
 | `story.js` | Turns the state of the contract into one scene. Pure, so it is tested without a network |
 | `rules.js` | The deal's numbers and what they mean at a given time |
 | `session.js` | All talk with Stellar. Loaded, with the large SDK, only when someone plays or looks up a lender |
-| `main.js`, `art.js`, `style.css` | The page and its drawings |
+| `phone.js` | The page for a real phone that plays Asha's phone |
+| `main.js`, `art.js`, `style.css` | The story's page and its drawings |
 
 To run the four cases above without a browser, in one to two minutes:
 
@@ -199,11 +207,13 @@ npm run verify
 
 What is simplified:
 
-- Asha is made up. The phone and the scooter are drawings on a page. They use the real device kit.
+- Asha is made up. The phone and the scooter are drawings on a page, and on your
+  own phone only a web page changes. They use the real device kit.
 - The money is TUSD, a test token each run creates. It has no value.
 - UPI payments are simulated: the page holds a made-up payment company's key and
   signs the receipt. The contract does check that signature.
-- The web demo's jar is the bond, and its dollars are TUSD. SMS is simulated.
+- The web demo's jar is the bond, and its dollars are TUSD. It is filled from the
+  lender's second account, which saves a wait. SMS is simulated.
 - The web demo runs on a fast clock: before a lock 15 seconds stand for 30 days,
   during a lock 30 seconds do, and after a payment 20 seconds stand for 1 hour. In the command-line demo, cases 1, 2 and 4 skip
   the waits before a lock, and case 3 uses the full 30 days.

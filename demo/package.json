@@ -14,7 +14,8 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.5.0"
+    "@stellar/stellar-sdk": "17.5.0",
+    "qrcode-generator": "2.0.4"
   },
   "overrides": {
     "axios": "1.23.0"
