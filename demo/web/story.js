@@ -11,6 +11,7 @@ import {
   compensation,
   dollars,
   dueAt,
+  fullAt,
   lockableAt,
 } from "./rules.js";
 
@@ -130,6 +131,36 @@ function beforeLock({ thing, loan, triedLock }, clock) {
   };
 }
 
+function locked({ thing, loan, offline, deviceFull }, clock) {
+  const scene = {
+    key: "locked",
+    chapter: 2,
+    role: "asha",
+    mood: "locked",
+    title: `You are Asha. Your ${thing} is locked.`,
+    text: "Today you have the money. The moment you pay, a clock starts for the lender.",
+    screen: offline ? NO_NET : { look: "locked", big: "Locked", small: `Pay ${PRICE}` },
+    actions: [["pay", `Pay ${PRICE}`], ["upi", "Pay by UPI (simulated)"]],
+  };
+  if (thing !== "phone") return scene;
+  if (deviceFull) {
+    return {
+      ...scene,
+      text: "60 days have passed, so you cannot call out. SMS, calls to you and emergency help must still work.",
+      screen: offline ? NO_NET : { ...scene.screen, small: "SOS still works" },
+    };
+  }
+  const left = (fullAt(loan, POLICY) - clock + LEDGER_LAG) / Number(POLICY.full_after - POLICY.lock_after);
+  return {
+    ...scene,
+    text: "Games are off, but calls, SMS and emergency help still work. The moment you pay, a clock starts for the lender.",
+    screen: offline ? NO_NET : { ...scene.screen, small: "Calls still work" },
+    timer: { text: `Stricter lock allowed in ${days(left)}`, part: 1 - left },
+    ticking: true,
+    stale: left <= 0 && !offline,
+  };
+}
+
 function waiting({ thing, loan, offline, stalling }, now) {
   const { secondsLeft, earned } = compensation(loan, POLICY, now);
   const scene = { chapter: 3, role: "lender", ticking: true };
@@ -172,18 +203,7 @@ export function scene(view, now) {
   const { thing, loan, deviceLocked, offline } = view;
   if (!loan || loan.status === STATUS.Offered) return intro(view);
   if (loan.status === STATUS.Active) return beforeLock(view, now);
-  if (loan.status === STATUS.Locked) {
-    return {
-      key: "locked",
-      chapter: 2,
-      role: "asha",
-      mood: "locked",
-      title: `You are Asha. Your ${thing} is locked.`,
-      text: "Today you have the money. The moment you pay, a clock starts for the lender.",
-      screen: offline ? NO_NET : { look: "locked", big: "Locked", small: `Pay ${PRICE}` },
-      actions: [["pay", `Pay ${PRICE}`], ["upi", "Pay by UPI (simulated)"]],
-    };
-  }
+  if (loan.status === STATUS.Locked) return locked(view, now);
   if (loan.status === STATUS.UnlockPending) return waiting(view, now);
 
   const received = loan.comp_total - loan.owed - loan.credit;

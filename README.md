@@ -16,35 +16,59 @@ lender's own money behind every such lock.
 - **For device makers:** a small [device kit](kit) that checks unlock codes
   without internet.
 
-Phones come first. In India, new Reserve Bank rules on locking financed mobile
-devices apply from 1 January 2027
-([press release](https://cms.patrika.com/wp-content/uploads/2026/08/rbi-loan.pdf)).
-Nothing in the contract is specific to phones, so other devices that can be
-locked remotely, such as scooters or laptops, are a possible later market. We
-know of no similar rule for them.
+## The rule it puts into code
+
+From **1 January 2027**, lenders in India must open a financed phone within one
+hour of payment. If the delay is their fault, they owe the borrower **Rs 250 for
+every hour**. The Reserve Bank's text leaves two things to trust: that the lender
+records the time honestly, and that it pays. Khula does both in a public contract.
+
+| Reserve Bank's text, paragraphs 100S and 100T | In Khula |
+|---|---|
+| No restriction before the loan is 30 days past due, and only after notice | `lock` refuses with `LockTooEarly` or `NoticeRequired` |
+| Restrictions grow step by step, the full set only after 60 days | `lock_level` says `Limited`, then `Full` |
+| Incoming calls, SMS and emergency SOS are never blocked, outgoing calls not before 60 days | `can()` in the [device kit](kit/index.js) |
+| Reversed within one hour of payment | The clock starts in `pay`, and only the real code stops it |
+| Rs 250 for each hour of delay, at most the amount lent | `comp_per_unit`, paid from the bond, at most `principal` |
+| The borrower can see the restrictions at any time | `get_loan` and `lock_level` are public |
+| Control ends when the loan is repaid, and the borrower may prepay | A `Closed` loan can never be locked. `pay` takes any number of instalments early |
+
+Not covered: approval of the lock software by the phone's maker, access to work
+apps, privacy of the phone's data, a complaints desk, and compensation for a lock
+made outside this contract. A lender needs those as well.
+
+The text is RBI/2026-27/230 for non-bank lenders
+([reprint](https://taxguru.in/rbi/rbi-issues-comprehensive-nbfc-recovery-agent-loan-recovery-conduct-directions-january-2027.html)).
+RBI/2026-27/223 says the same for commercial banks, in paragraphs 454S and 454T
+([reprint](https://taxguru.in/rbi/rbi-issues-comprehensive-commercial-bank-recovery-agent-loan-recovery-conduct-directions-january-2027.html)).
+This is our reading, not legal advice.
+
+The rule covers phones, tablets and laptops. The contract would work for any device
+that can be locked remotely, such as a scooter, but we know of no such rule there.
 
 ## Status
 
-Work in progress for Stellar Hacks: Full Orbit. Not audited.
+Built for Stellar Hacks: Full Orbit. On testnet, not audited. To check our claims in
+a few minutes, see [AGENTS.md](AGENTS.md).
 
 | Part | State |
 |---|---|
 | Smart contract, with the lender record | Done, with tests, on testnet |
 | Device kit | Done, with tests |
-| Web demo: a playable story with a phone or a scooter, and the lender's record | Done, runs locally |
+| Web demo: a playable story with a phone or a scooter, and the lender's record | Done, [live](https://guts805.github.io/khula/) |
 | Command-line demo | Done |
 | Real device, real UPI payments, real lender | Not done |
 
 ## On testnet
 
-Contract: [`CBXVL6F67EMHRVKREOJHN5JXZKEJRI5J4IKVVD62GATTMPJ4NAOOBCUM`](https://stellar.expert/explorer/testnet/contract/CBXVL6F67EMHRVKREOJHN5JXZKEJRI5J4IKVVD62GATTMPJ4NAOOBCUM)
+Contract: [`CDO5ZB5CYOO3R4FL44VAOTZLWKMXOS5ACYQTSS3QLFNOORASB7ZXH4QJ`](https://stellar.expert/explorer/testnet/contract/CDO5ZB5CYOO3R4FL44VAOTZLWKMXOS5ACYQTSS3QLFNOORASB7ZXH4QJ)
 
 | Case | What happened | Transaction |
 |---|---|---|
-| Unlock in time | Device open, no compensation | [unlock](https://stellar.expert/explorer/testnet/tx/1992d7b169e2bd4693a4d7362c52627770ce80d1cecc19289196235ce0b63580) |
-| Late unlock | 3 test dollars went from the bond to the borrower | [unlock](https://stellar.expert/explorer/testnet/tx/82de82ad93b6aee2605241673a170d0ced6eddb95488a9b27faa713e61f18bda) |
-| Lock before 30 days | Refused, `LockTooEarly` (error 7) | [failed lock](https://stellar.expert/explorer/testnet/tx/0f70cbc9ff823cc8ab3d33f7c770adec74273a87997521001d7f44bc0b43569b) |
-| Fake unlock code | Refused, `WrongCode` (error 12) | [failed unlock](https://stellar.expert/explorer/testnet/tx/aa22bcf3ce99617a4153683475e1374eb72e5664bcf67db6f57b106b9db41c7e) |
+| Unlock in time | Device open, no compensation | [unlock](https://stellar.expert/explorer/testnet/tx/5d117159ec906ec5811c6eaf29e827930feb1c8e154bd784af25e09ac2360f8a) |
+| Late unlock | 3 test dollars went from the bond to the borrower | [unlock](https://stellar.expert/explorer/testnet/tx/e41a033e76a1f3c20777659f095ec7070398ce861048114c2c26152000d9e10f) |
+| Lock before 30 days | Refused, `LockTooEarly` (error 7) | [failed lock](https://stellar.expert/explorer/testnet/tx/7e68a38d1dda1d4e485136cf382573791d1842036e398ef0741eb483df166538) |
+| Fake unlock code | Refused, `WrongCode` (error 12) | [failed unlock](https://stellar.expert/explorer/testnet/tx/846a2c308130fad97799b6e60b95c6bc4ad4af4ff9bd006601a61b37e61e2128) |
 
 Every transaction of that run is in [testnet-run.json](testnet-run.json).
 
@@ -56,7 +80,8 @@ Every transaction of that run is in [testnet-run.json](testnet-run.json).
    **tip**, the end of a chain of secret codes that only the lender knows.
 3. An instalment is missed. The lender posts a notice. The contract refuses a
    lock that is too early, has no notice, or has too little bond behind it.
-4. The borrower pays what is overdue. **The clock starts.**
+4. The lock is limited at first and may become full after 60 days. The borrower
+   pays what is overdue. The lock eases at once and **the clock starts.**
 5. The lender publishes the next code. The contract checks it against the tip
    and stops the clock. The same code opens the device, even without internet.
 6. Each started late unit (an hour, say) past the allowed window is paid to the
@@ -70,7 +95,7 @@ is late, and the bond, shown as a jar, pays her:
 
 | Locked | Paid, and the lender is late | Open, and compensated |
 |---|---|---|
-| ![Asha's phone is locked until she pays 40 dollars](docs/locked.png) | ![The lender is late and Asha has earned 3 dollars](docs/late.png) | ![The phone is open and Asha got 3 dollars from the jar](docs/open.png) |
+| ![Asha's phone is locked, but calls still work until 60 days have passed](docs/locked.png) | ![The lender is late and Asha has earned 3 dollars](docs/late.png) | ![The phone is open and Asha got 3 dollars from the jar](docs/open.png) |
 
 A loan never pays more compensation than the amount lent. A fully paid device
 can never be locked again.
@@ -100,7 +125,7 @@ stateDiagram-v2
 | Stellar Asset Contract | The bond is any Stellar asset, so the same code can hold a regulated stablecoin | `deposit_bond`, `pay` |
 | Frozen accounts | An issuer can freeze a trustline. `try_transfer` sets the money aside instead of failing, so a frozen account cannot block an unlock | `settle` |
 | Storage footprints | A transaction names the storage it touches before it runs. IDs are picked by the caller, because a shared counter made parallel calls fail | `create_fleet`, `offer_loan` |
-| State archival | Every write to a fleet, loan or record keeps it live for 120 more days once fewer than 30 are left | `save` |
+| State archival | Every write to a fleet, loan or record keeps it live for 120 more days once fewer than 30 are left. The rent for the contract's code is paid only by calls that a lender signs, never by a borrower's payment | `save`, `pay_code_rent` |
 | Typed events and errors | Each step has its own event, and each refusal its own error number | [types.rs](contracts/khula/src/types.rs) |
 
 The **Proof** panel of the web demo shows this at work. It lists every contract
@@ -117,7 +142,7 @@ Fees charged on testnet in cases 1 and 2 of the saved run:
 
 | Call | Fee in XLM |
 |---|---|
-| `create_fleet`, once per lender policy | 0.1100 |
+| `create_fleet`, once per lender policy | 0.1153 |
 | `offer_loan` | 0.1360 |
 | `accept_loan` | 0.0004 |
 | `post_notice` | 0.0018 |
@@ -128,6 +153,10 @@ Fees charged on testnet in cases 1 and 2 of the saved run:
 
 The larger fees belong to calls that create a new storage entry. One loan from
 offer to unlock cost 0.19 XLM.
+
+Keeping the contract's code on the ledger costs extra, and all lenders share it.
+The first call after a deployment paid about 26.6 XLM for 120 days, measured on the
+build before this one. After that, the first lender's call of a day adds one day.
 
 ## How to run
 
@@ -161,6 +190,13 @@ To run the four cases above without a browser, in one to two minutes:
 npm run demo
 ```
 
+To check the deployed code and every transaction of the saved run, without sending
+anything:
+
+```bash
+npm run verify
+```
+
 What is simplified:
 
 - Asha is made up. The phone and the scooter are drawings on a page. They use the real device kit.
@@ -169,7 +205,7 @@ What is simplified:
   signs the receipt. The contract does check that signature.
 - The web demo's jar is the bond, and its dollars are TUSD. SMS is simulated.
 - The web demo runs on a fast clock: before a lock 15 seconds stand for 30 days,
-  after a payment 20 seconds stand for 1 hour. In the command-line demo, cases 1, 2 and 4 skip
+  during a lock 30 seconds do, and after a payment 20 seconds stand for 1 hour. In the command-line demo, cases 1, 2 and 4 skip
   the waits before a lock, and case 3 uses the full 30 days.
 - Test keys live in memory and are gone when you close the page.
 - Wallets normally stop a refused call before it is sent, and so does the web
@@ -207,6 +243,9 @@ updates `testnet.json`.
   device with other software. The device's own software has to obey only locks
   recorded here.
 - **The contract proves the code was published, not that the screen opened.**
+- **It does not ask whose fault a delay is.** The Reserve Bank's rule pays only for
+  delays the lender causes. Khula pays for every late hour, so a network failure
+  costs the lender too.
 - **A wrong tip is not detected.** The device must check that its tip matches the
   contract before the borrower accepts.
 - **Receipts need trust.** For payments outside Stellar, the contract believes

@@ -184,9 +184,14 @@ function draw() {
     loan: deal?.loan ?? null,
     offline: deal?.offline ?? false,
     deviceLocked: deal?.device.locked ?? false,
+    deviceFull: deal?.device.full ?? false,
   };
   const current = scene(view, now);
   show(mine, current);
+  if (current.stale && !mine.busy && !mine.checking) {
+    mine.checking = true; // time alone has changed what the contract says
+    refresh(mine).finally(() => (mine.checking = false));
+  }
   if (current.ticking) {
     if (Date.now() - syncedAt > CLOCK_SYNC_MS) {
       syncedAt = Date.now();

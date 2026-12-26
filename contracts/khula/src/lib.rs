@@ -48,7 +48,8 @@ impl Khula {
         receipt_signer: Option<BytesN<32>>,
     ) -> Result<(), Error> {
         lender.require_auth();
-        let durations_ok = policy.lock_after <= MAX_DURATION
+        let durations_ok = policy.lock_after <= policy.full_after
+            && policy.full_after <= MAX_DURATION
             && policy.notice_period <= MAX_DURATION
             && policy.unlock_window <= MAX_DURATION
             && policy.late_unit > 0
@@ -71,6 +72,7 @@ impl Khula {
             collected: 0,
         };
         save_fleet(&env, id, &fleet);
+        pay_code_rent(&env);
         FleetCreated {
             fleet_id: id,
             lender,
@@ -135,6 +137,7 @@ impl Khula {
         }
         fleet.collected = 0;
         save_fleet(&env, fleet_id, &fleet);
+        pay_code_rent(&env);
         TokenClient::new(&env, &fleet.token).transfer(
             &env.current_contract_address(),
             &fleet.lender,
@@ -186,6 +189,7 @@ impl Khula {
             credit: 0,
         };
         save_loan(&env, id, &loan);
+        pay_code_rent(&env);
         LoanOffered {
             loan_id: id,
             fleet_id,
@@ -211,6 +215,7 @@ impl Khula {
         }
         loan.notice_at = Some(now);
         save_loan(&env, loan_id, &loan);
+        pay_code_rent(&env);
         NoticePosted { loan_id, at: now }.publish(&env);
         Ok(())
     }
@@ -261,6 +266,7 @@ impl Khula {
         save_fleet(&env, loan.fleet_id, &fleet);
         save_loan(&env, loan_id, &loan);
         update_record(&env, &fleet.lender, |r| r.locks += 1);
+        pay_code_rent(&env);
         DeviceLocked { loan_id, at: now }.publish(&env);
         Ok(())
     }
@@ -408,6 +414,25 @@ impl Khula {
     pub fn is_locked(env: Env, loan_id: u64) -> Result<bool, Error> {
         let status = load_loan(&env, loan_id)?.status;
         Ok(status == Status::Locked || status == Status::UnlockPending)
+    }
+
+    /// How strict the lock may be now. A lock starts limited and becomes full
+    /// only when the oldest unpaid instalment is `full_after` overdue. Paying
+    /// eases it at once, even before the lender publishes the code.
+    pub fn lock_level(env: Env, loan_id: u64) -> Result<LockLevel, Error> {
+        let loan = load_loan(&env, loan_id)?;
+        Ok(match loan.status {
+            Status::Locked => {
+                let full_after = load_fleet(&env, loan.fleet_id)?.policy.full_after;
+                if env.ledger().timestamp() < next_due(&loan) + full_after {
+                    LockLevel::Limited
+                } else {
+                    LockLevel::Full
+                }
+            }
+            Status::UnlockPending => LockLevel::Limited,
+            _ => LockLevel::Open,
+        })
     }
 
     /// The exact bytes a payment company signs. `paid_before` makes each
@@ -587,7 +612,15 @@ where
     let store = env.storage().persistent();
     store.set(key, value);
     store.extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND);
+}
+
+/// Pays the rent that keeps the contract's own code live.
+///
+/// The code is by far the largest entry, so its rent is the largest fee here.
+/// Only calls that a lender signs pay it, never a borrower's payment or claim.
+/// Topping up once a day keeps each bill small.
+fn pay_code_rent(env: &Env) {
     env.storage()
         .instance()
-        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
+        .extend_ttl(TTL_EXTEND - DAY_LEDGERS, TTL_EXTEND);
 }

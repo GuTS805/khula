@@ -21,8 +21,9 @@ const LOCK_TOO_EARLY = 7;
 const WRONG_CODE = 12;
 
 const HOUR = 3_600n;
+const LIMITED = 1;
 const COMP_PER_HOUR = 3n * TUSD;
-const REAL_RULES = { lock_after: 30n * DAY, notice_period: 7n * DAY, unlock_window: HOUR, late_unit: HOUR };
+const REAL_RULES = { lock_after: 30n * DAY, full_after: 60n * DAY, notice_period: 7n * DAY, unlock_window: HOUR, late_unit: HOUR };
 const FAST_LOCK = { ...REAL_RULES, lock_after: 0n, notice_period: 0n };
 const FAST_LOCK_AND_CLOCK = { ...FAST_LOCK, unlock_window: 5n };
 
@@ -87,6 +88,7 @@ async function overdueLoan(base, money, lenderKey, borrowerKey, rules) {
     loan,
     code,
     ids: { fleetId, loanId },
+    lockLevel: () => read(clientFor(base, borrowerKey), "lock_level", { loan_id: loanId }),
     isLocked: () => read(clientFor(base, borrowerKey), "is_locked", { loan_id: loanId }),
     record: () => read(clientFor(base, borrowerKey), "get_record", { lender: lenderKey.publicKey() }),
     balance: () => read(tokenClient, "balance", { id: borrowerKey.publicKey() }),
@@ -112,6 +114,7 @@ const cases = [
     async run(s) {
       await s.lockThenPay();
       check(await s.isLocked(), "the phone is locked until the code is out");
+      check((await s.lockLevel()) === LIMITED, "a paid-up phone is never fully locked");
       const before = await s.balance();
       await s.lender("Lender publishes the real code", "unlock", { loan_id: s.ids.loanId, code: s.code });
       check(!(await s.isLocked()), "the phone is open");

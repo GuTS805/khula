@@ -32,13 +32,24 @@ export async function makeCodes(count) {
   return { tip, codes: chain.reverse() };
 }
 
+/** What a phone can always do, however strict the lock is. */
+export const ALWAYS = ["incoming-calls", "sms", "emergency"];
+/** What stays on as well while the lock is only limited. */
+export const UNTIL_FULL = ["outgoing-calls"];
+
 export class Device {
   /** `tip` is set in the factory or shop, before the borrower accepts. */
-  constructor(tip, { locked = false, maxMissed = 120 } = {}) {
+  constructor(tip, { locked = false, full = false, maxMissed = 120 } = {}) {
     this.tip = cleanCode(tip);
     if (!this.tip) throw new TypeError("A tip is 32 hex digits");
     this.locked = locked;
+    this.full = locked && full;
     this.maxMissed = maxMissed;
+  }
+
+  /** Whether the device must offer a function now. */
+  can(feature) {
+    return !this.locked || ALWAYS.includes(feature) || (!this.full && UNTIL_FULL.includes(feature));
   }
 
   /** Tries a code by hand. Works offline. Returns true if the device opened. */
@@ -46,13 +57,14 @@ export class Device {
     const code = cleanCode(text);
     if (!this.locked || !code || (await tipOf(code)) !== this.tip) return false;
     this.tip = code;
-    this.locked = false;
+    this.locked = this.full = false;
     return true;
   }
 
   /**
    * Follows the contract. `chain` is what the contract says now:
-   * `{ locked: boolean, tip: string }`.
+   * `{ locked: boolean, full: boolean, tip: string }`. Without `full`, a lock
+   * is limited, so a device never does more than it was told.
    *
    * A lock counts only for the tip this device holds. So a lock that was
    * already opened by hand, or one meant for another device, is ignored.
@@ -65,6 +77,7 @@ export class Device {
       this.tip = chainTip; // the lender has published newer codes
     }
     this.locked = chain.locked;
+    this.full = chain.locked && chain.full === true;
     return this.locked;
   }
 

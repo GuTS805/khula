@@ -9,6 +9,7 @@
     "start": "vite web --open",
     "build": "vite build web",
     "demo": "node demo.mjs",
+    "verify": "node verify.mjs",
     "deploy": "node deploy.mjs",
     "test": "node --test"
   },

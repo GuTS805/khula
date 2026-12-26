@@ -15,7 +15,7 @@ import {
   server,
   txLink,
 } from "../stellar.mjs";
-import { BOND, POLICY, STATUS, TERMS, dollars } from "./rules.js";
+import { BOND, LOCK_LEVEL, POLICY, STATUS, TERMS, dollars } from "./rules.js";
 
 export { Refused };
 
@@ -160,16 +160,17 @@ export class Deal {
   /** Reads the contract and lets the device follow it, if it is online. */
   async refresh() {
     const { lender, buyer, fleetId } = this.#session;
-    const [fleet, loan] = await Promise.all([
+    const [fleet, loan, level] = await Promise.all([
       read(lender.client, "get_fleet", { fleet_id: fleetId }),
       read(buyer.client, "get_loan", { loan_id: this.#id }),
+      read(buyer.client, "lock_level", { loan_id: this.#id }),
       syncClock(),
     ]);
     this.fleet = fleet;
     this.loan = loan;
     if (this.offline) return;
     const locked = loan.status === STATUS.Locked || loan.status === STATUS.UnlockPending;
-    await this.device.sync({ locked, tip: bytesToHex(loan.tip) });
+    await this.device.sync({ locked, full: level === LOCK_LEVEL.Full, tip: bytesToHex(loan.tip) });
   }
 
   #by(person, text, method, args = {}) {

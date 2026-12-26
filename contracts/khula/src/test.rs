@@ -5,8 +5,9 @@ use super::*;
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
     testutils::{
-        storage::Persistent as _, Address as _, EnvTestConfig, Events as _, IssuerFlags, Ledger,
-        MockAuth, MockAuthInvoke, StellarAssetContract,
+        storage::{Instance as _, Persistent as _},
+        Address as _, EnvTestConfig, Events as _, IssuerFlags, Ledger, MockAuth, MockAuthInvoke,
+        StellarAssetContract,
     },
     token::StellarAssetClient,
     Event as _, IntoVal,
@@ -40,6 +41,7 @@ struct Setup {
 fn policy() -> Policy {
     Policy {
         lock_after: 30 * DAY,
+        full_after: 60 * DAY,
         notice_period: 7 * DAY,
         unlock_window: HOUR,
         late_unit: HOUR,
@@ -405,6 +407,37 @@ fn bond_cannot_be_pulled_from_under_a_locked_device() {
 // -------------------------------------------------------------- notice, codes
 
 #[test]
+fn a_lock_starts_limited_and_becomes_full_after_60_days() {
+    let s = Setup::new();
+    let due = T0 + PERIOD;
+    let level = || s.client.lock_level(&s.loan);
+    assert_eq!(level(), LockLevel::Open);
+    s.lock();
+    assert_eq!(level(), LockLevel::Limited);
+    s.at(due + 60 * DAY - 1);
+    assert_eq!(level(), LockLevel::Limited);
+    s.at(due + 60 * DAY);
+    assert_eq!(level(), LockLevel::Full);
+
+    // Two instalments are overdue. Paying one leaves a debt of 30 days.
+    s.client.pay(&s.borrower, &s.loan, &1);
+    assert_eq!(s.status(), Status::Locked);
+    assert_eq!(level(), LockLevel::Limited);
+    s.skip(30 * DAY);
+    assert_eq!(level(), LockLevel::Full);
+
+    // Paying the rest eases the lock before the lender does anything.
+    s.client.pay(&s.borrower, &s.loan, &2);
+    assert_eq!(s.status(), Status::UnlockPending);
+    assert_eq!(level(), LockLevel::Limited);
+    s.skip(90 * DAY);
+    assert_eq!(level(), LockLevel::Limited);
+    s.client.unlock(&s.loan, &s.code(1));
+    assert_eq!(level(), LockLevel::Open);
+    assert_eq!(s.client.try_lock_level(&99), Err(Ok(Error::NotFound)));
+}
+
+#[test]
 fn notice_must_come_first_and_have_time_to_work() {
     let s = Setup::new();
     s.at(T0 + PERIOD + 40 * DAY);
@@ -760,7 +793,11 @@ fn bad_input_is_refused() {
             ..policy()
         },
         Policy {
-            lock_after: u64::MAX,
+            full_after: u64::MAX,
+            ..policy()
+        },
+        Policy {
+            full_after: 30 * DAY - 1,
             ..policy()
         },
         Policy {
@@ -833,9 +870,10 @@ fn bad_input_is_refused() {
 fn durations_up_to_ten_years_are_allowed() {
     let s = Setup::new();
     let ten_years = 10 * 365 * DAY;
-    let create = |id: u64, lock_after: u64| {
+    let create = |id: u64, duration: u64| {
         let p = Policy {
-            lock_after,
+            lock_after: duration,
+            full_after: duration,
             ..policy()
         };
         s.client
@@ -864,6 +902,52 @@ fn every_write_keeps_the_data_alive() {
     s.client.deposit_bond(&s.lender, &s.fleet, &1);
     assert_eq!(left(&fleet), TTL_EXTEND);
     assert_eq!(left(&loan), TTL_EXTEND - hundred_days);
+}
+
+#[test]
+fn only_the_lender_pays_the_rent_of_the_code() {
+    let s = Setup::new();
+    let left = || {
+        s.env
+            .as_contract(&s.client.address, || s.env.storage().instance().get_ttl())
+    };
+    // Lets the rent run for `days`, then returns what a call has added.
+    let added_after = |days: u32, call: &dyn Fn()| {
+        s.env
+            .ledger()
+            .set_sequence_number(s.env.ledger().sequence() + days * DAY_LEDGERS);
+        let before = left();
+        call();
+        left() - before
+    };
+    let topped_up =
+        |days: u32, call: &dyn Fn()| assert_eq!(added_after(days, call), days * DAY_LEDGERS);
+    assert_eq!(left(), TTL_EXTEND);
+
+    s.at(T0 + PERIOD + 1);
+    topped_up(1, &|| s.client.post_notice(&s.loan));
+    s.at(T0 + PERIOD + 30 * DAY);
+    topped_up(2, &|| s.client.lock(&s.loan));
+
+    let borrower = |call: &dyn Fn()| assert_eq!(added_after(5, call), 0);
+    borrower(&|| s.client.pay(&s.borrower, &s.loan, &2));
+    s.skip(3 * HOUR);
+    borrower(&|| assert!(s.client.claim(&s.loan) > 0));
+    borrower(&|| s.client.unlock(&s.loan, &s.code(1)));
+
+    topped_up(0, &|| {}); // nothing is added by itself
+    let owed = TTL_EXTEND - left();
+    assert_eq!(owed, 15 * DAY_LEDGERS);
+    s.client.collect(&s.fleet);
+    assert_eq!(left(), TTL_EXTEND);
+    topped_up(3, &|| {
+        s.client
+            .create_fleet(&71, &s.lender, &s.asset.address(), &policy(), &None)
+    });
+    topped_up(3, &|| {
+        s.client
+            .offer_loan(&81, &s.fleet, &s.borrower, &terms(&s.chain))
+    });
 }
 
 #[test]

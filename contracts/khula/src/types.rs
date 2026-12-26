@@ -14,6 +14,8 @@ pub enum DataKey {
 pub struct Policy {
     /// How long an instalment must be overdue before a lock.
     pub lock_after: u64,
+    /// How long it must be overdue before the limited lock may become a full one.
+    pub full_after: u64,
     /// How long before a lock the notice must have been posted.
     pub notice_period: u64,
     /// How long the lender has to unlock once the borrower has paid.
@@ -73,6 +75,18 @@ pub enum Status {
     UnlockPending = 3,
     /// Fully paid. This device can never be locked again.
     Closed = 4,
+}
+
+/// How much of a device the lender may restrict right now.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum LockLevel {
+    Open = 0,
+    /// Some functions are off. A phone can still call, for example.
+    Limited = 1,
+    /// Everything is off, except what must always work.
+    Full = 2,
 }
 
 #[contracttype]

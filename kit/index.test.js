@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { Device, cleanCode, makeCodes, tipOf } from "./index.js";
+import { ALWAYS, Device, cleanCode, makeCodes, tipOf } from "./index.js";
 
 test("the tip matches the contract's rule: half of a SHA-256", async () => {
   const code = "01".repeat(16);
@@ -69,4 +69,21 @@ test("a lock meant for another device is ignored", async () => {
   const device = new Device(mine.tip);
   await device.sync({ locked: true, tip: other.tip });
   assert.equal(device.locked, false);
+});
+
+test("a lock is limited first, and calls for help always work", async () => {
+  const { tip, codes } = await makeCodes(1);
+  const phone = new Device(tip);
+  const allowed = () => ["games", "outgoing-calls", ...ALWAYS].filter((f) => phone.can(f));
+  assert.equal(allowed().length, 5);
+  await phone.sync({ locked: true, tip });
+  assert.deepEqual(allowed(), ["outgoing-calls", ...ALWAYS]);
+  await phone.sync({ locked: true, full: true, tip });
+  assert.deepEqual(allowed(), ALWAYS);
+  await phone.sync({ locked: true, full: false, tip });
+  assert.equal(phone.can("outgoing-calls"), true, "paying eases the lock before the code comes");
+  await phone.sync({ locked: true, full: true, tip });
+  await phone.enter(codes[0]);
+  assert.equal(phone.full, false);
+  assert.equal(allowed().length, 5);
 });

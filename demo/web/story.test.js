@@ -46,6 +46,19 @@ test("the early try never claims that a missed payment was not missed", () => {
   assert.match(at(ledger(20), {}, { triedLock: false }).text, /late/);
 });
 
+test("a phone's lock is limited until the contract allows a full one", () => {
+  const locked = { status: STATUS.Locked, notice_at: BigInt(START + 16) };
+  const early = at(ledger(31), locked, { deviceLocked: true });
+  assert.match(early.text, /calls, SMS and emergency help still work/);
+  assert.match(early.timer.text, /29 days$/);
+  assert.equal(early.stale, false);
+  assert.equal(at(ledger(60), locked, { deviceLocked: true }).stale, true, "asks the contract again");
+  const full = at(ledger(61), locked, { deviceLocked: true, deviceFull: true });
+  assert.match(full.text, /cannot call out/);
+  assert.equal(full.stale, undefined);
+  assert.equal(at(ledger(31), locked, { thing: "scooter" }).timer, undefined);
+});
+
 const paid = { status: STATUS.UnlockPending, paid: 1, cured_at: 2000n };
 
 test("after a payment the hour runs, then the jar owes money", () => {

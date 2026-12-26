@@ -6,12 +6,16 @@ export const DOLLAR = 10_000_000n;
 
 export const STATUS = { Offered: 0, Active: 1, Locked: 2, UnlockPending: 3, Closed: 4 };
 
-// The demo's fast clock: before a lock 15 seconds stand for 30 days, and after
-// a payment 20 seconds stand for 1 hour.
+export const LOCK_LEVEL = { Open: 0, Limited: 1, Full: 2 };
+
+// The demo's fast clock: before a lock 15 seconds stand for 30 days, between the
+// limited and the full lock 30 seconds do, so that both can be seen. After a
+// payment 20 seconds stand for 1 hour.
 export const MINUTES_PER_SECOND = 3;
 
 export const POLICY = {
   lock_after: 15n,
+  full_after: 45n,
   notice_period: 4n,
   unlock_window: 20n,
   late_unit: 20n,
@@ -31,7 +35,7 @@ export const CHECKS = {
   offer_loan: "Only the lender can offer. Stores the hash of the secret unlock code.",
   accept_loan: "Only the buyer can accept. Nothing binds her before this.",
   post_notice: "Needs a missed payment. Stores the ledger's time.",
-  lock: "Needs 30 days, a warning and enough free money in the jar, which it sets aside.",
+  lock: "Needs 30 days, a warning and enough free money in the jar, which it sets aside. Limited until 60 days.",
   pay: "Takes the payment, then starts the lender's clock with the ledger's time.",
   pay_with_receipt: "Checks the payment company's ed25519 signature. Each receipt works once.",
   unlock: "Hashes the code with SHA-256 and compares it. Pays the buyer if it came late.",
@@ -59,6 +63,9 @@ export const dueAt = (loan) => Number(loan.start + loan.terms.period * BigInt(lo
 /** When the contract will first allow a lock, once a notice is out. */
 export const lockableAt = (loan, policy) =>
   Math.max(dueAt(loan) + Number(policy.lock_after), Number(loan.notice_at + policy.notice_period));
+
+/** When a limited lock may become a full one. */
+export const fullAt = (loan, policy) => dueAt(loan) + Number(policy.full_after);
 
 /** The running clock of a paid-up device that is still locked. */
 export function compensation(loan, policy, now) {
