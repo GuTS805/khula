@@ -5,11 +5,11 @@ use super::*;
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
     testutils::{
-        Address as _, EnvTestConfig, IssuerFlags, Ledger, MockAuth, MockAuthInvoke,
-        StellarAssetContract,
+        storage::Persistent as _, Address as _, EnvTestConfig, Events as _, IssuerFlags, Ledger,
+        MockAuth, MockAuthInvoke, StellarAssetContract,
     },
     token::StellarAssetClient,
-    IntoVal,
+    Event as _, IntoVal,
 };
 use std::vec::Vec as StdVec;
 
@@ -143,6 +143,16 @@ impl Setup {
         self.lock();
         self.client.pay(&self.borrower, &self.loan, &1);
         assert_eq!(self.status(), Status::UnlockPending);
+    }
+
+    /// A second device in the same fleet, overdue at the same time.
+    fn second_loan(&self) -> u64 {
+        let id = self.loan + 1;
+        let chain = make_chain(&self.env, 2);
+        self.client
+            .offer_loan(&id, &self.fleet, &self.borrower, &terms(&chain));
+        self.client.accept_loan(&id);
+        id
     }
 
     fn status(&self) -> Status {
@@ -343,6 +353,37 @@ fn lock_needs_a_bond_behind_it() {
 }
 
 #[test]
+fn the_same_money_cannot_back_two_locks() {
+    let s = Setup::with(policy(), 2 * 24 * RATE - 1);
+    let second = s.second_loan();
+    s.lock();
+    s.client.post_notice(&second);
+    s.skip(7 * DAY);
+    let refused = s.client.try_lock(&second);
+    assert_eq!(refused, Err(Ok(Error::InsufficientBond)));
+    s.client.deposit_bond(&s.lender, &s.fleet, &1);
+    s.client.lock(&second);
+    let fleet = s.client.get_fleet(&s.fleet);
+    assert_eq!((fleet.bond, fleet.reserved), (48 * RATE, 48 * RATE));
+}
+
+#[test]
+fn a_lender_in_debt_cannot_lock_another_device() {
+    let s = Setup::with(policy(), 24 * RATE);
+    let second = s.second_loan();
+    s.lock_and_pay();
+    s.client.post_notice(&second);
+    s.skip(7 * DAY); // far more late hours than the bond can pay for
+    s.client.unlock(&s.loan, &s.code(1));
+    assert!(s.client.get_fleet(&s.fleet).owed > 0);
+    assert_eq!(s.client.try_lock(&second), Err(Ok(Error::BondInUse)));
+
+    s.client.deposit_bond(&s.lender, &s.fleet, &50_000);
+    s.client.claim(&s.loan);
+    s.client.lock(&second);
+}
+
+#[test]
 fn bond_cannot_be_pulled_from_under_a_locked_device() {
     let s = Setup::new();
     s.lock();
@@ -498,6 +539,27 @@ fn wrong_payment_counts_are_refused() {
 }
 
 // ------------------------------------------------------------------- receipts
+
+#[test]
+fn nobody_can_pay_more_instalments_than_are_left() {
+    let s = Setup::new();
+    s.client.pay(&s.borrower, &s.loan, &1);
+    let too_many = s.client.try_pay(&s.borrower, &s.loan, &12);
+    assert_eq!(too_many, Err(Ok(Error::InvalidAmount)));
+    s.client.pay(&s.borrower, &s.loan, &11);
+    assert_eq!(s.status(), Status::Closed);
+}
+
+#[test]
+fn paying_everything_long_after_the_last_due_date_starts_the_clock() {
+    let s = Setup::new();
+    s.lock();
+    s.at(T0 + 20 * PERIOD);
+    s.client.pay(&s.borrower, &s.loan, &12);
+    assert_eq!(s.status(), Status::UnlockPending);
+    s.client.unlock(&s.loan, &s.code(1));
+    assert_eq!(s.status(), Status::Closed);
+}
 
 #[test]
 fn signed_receipt_starts_the_clock() {
@@ -724,6 +786,10 @@ fn bad_input_is_refused() {
             ..good.clone()
         },
         Terms {
+            installment: 0,
+            ..good.clone()
+        },
+        Terms {
             installment: -1,
             ..good.clone()
         },
@@ -761,6 +827,90 @@ fn bad_input_is_refused() {
     }
     assert_eq!(s.client.try_get_loan(&99), Err(Ok(Error::NotFound)));
     assert_eq!(s.client.try_get_fleet(&99), Err(Ok(Error::NotFound)));
+}
+
+#[test]
+fn durations_up_to_ten_years_are_allowed() {
+    let s = Setup::new();
+    let ten_years = 10 * 365 * DAY;
+    let create = |id: u64, lock_after: u64| {
+        let p = Policy {
+            lock_after,
+            ..policy()
+        };
+        s.client
+            .try_create_fleet(&id, &s.lender, &s.asset.address(), &p, &None)
+    };
+    assert_eq!(create(71, ten_years), Ok(Ok(())));
+    assert_eq!(create(72, ten_years + 1), Err(Ok(Error::InvalidPolicy)));
+}
+
+#[test]
+fn every_write_keeps_the_data_alive() {
+    let s = Setup::new();
+    let left = |key: &DataKey| {
+        s.env.as_contract(&s.client.address, || {
+            s.env.storage().persistent().get_ttl(key)
+        })
+    };
+    let (fleet, loan) = (DataKey::Fleet(s.fleet), DataKey::Loan(s.loan));
+    assert_eq!((left(&fleet), left(&loan)), (TTL_EXTEND, TTL_EXTEND));
+
+    // 100 days later a write to the fleet renews the fleet, not the loan.
+    let hundred_days = 100 * DAY_LEDGERS;
+    s.env
+        .ledger()
+        .set_sequence_number(s.env.ledger().sequence() + hundred_days);
+    s.client.deposit_bond(&s.lender, &s.fleet, &1);
+    assert_eq!(left(&fleet), TTL_EXTEND);
+    assert_eq!(left(&loan), TTL_EXTEND - hundred_days);
+}
+
+#[test]
+fn each_step_leaves_an_event() {
+    let s = Setup::new();
+    let id = s.client.address.clone();
+    let loan_id = s.loan;
+    let ours = || s.env.events().all().filter_by_contract(&id);
+
+    let noticed = T0 + PERIOD + 1;
+    s.at(noticed);
+    s.client.post_notice(&loan_id);
+    let at = noticed;
+    assert_eq!(ours(), [NoticePosted { loan_id, at }.to_xdr(&s.env, &id)]);
+
+    let at = T0 + PERIOD + 30 * DAY;
+    s.at(at);
+    s.client.lock(&loan_id);
+    assert_eq!(ours(), [DeviceLocked { loan_id, at }.to_xdr(&s.env, &id)]);
+
+    s.client.pay(&s.borrower, &loan_id, &1);
+    let paid = PaymentRecorded {
+        loan_id,
+        count: 1,
+        paid: 1,
+        cured: true,
+        at,
+    };
+    assert_eq!(ours(), [paid.to_xdr(&s.env, &id)]);
+
+    let at = at + HOUR + 1;
+    s.at(at);
+    let code = s.code(1);
+    s.client.unlock(&loan_id, &code);
+    let compensated = CompensationPaid {
+        loan_id,
+        borrower: s.borrower.clone(),
+        amount: RATE,
+    };
+    let unlocked = DeviceUnlocked { loan_id, code, at };
+    assert_eq!(
+        ours(),
+        [
+            compensated.to_xdr(&s.env, &id),
+            unlocked.to_xdr(&s.env, &id)
+        ]
+    );
 }
 
 #[test]

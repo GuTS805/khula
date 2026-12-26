@@ -24,6 +24,20 @@ export const BOND = 100n * DOLLAR;
 /** The contract checks a call against the last closed ledger, about this many seconds old. */
 export const LEDGER_LAG = 6;
 
+/** What the contract makes sure of in each call, for readers of the proof. */
+export const CHECKS = {
+  create_fleet: "Stores the lock rules. No function can change them later.",
+  deposit_bond: "Moves the lender's money into the contract through the Stellar Asset Contract.",
+  offer_loan: "Only the lender can offer. Stores the hash of the secret unlock code.",
+  accept_loan: "Only the buyer can accept. Nothing binds her before this.",
+  post_notice: "Needs a missed payment. Stores the ledger's time.",
+  lock: "Needs 30 days, a warning and enough free money in the jar, which it sets aside.",
+  pay: "Takes the payment, then starts the lender's clock with the ledger's time.",
+  pay_with_receipt: "Checks the payment company's ed25519 signature. Each receipt works once.",
+  unlock: "Hashes the code with SHA-256 and compares it. Pays the buyer if it came late.",
+  claim: "Pays the buyer from the jar, even if the lender stays silent.",
+};
+
 const REFUSALS = {
   5: "That is not possible right now.",
   6: "No payment has been missed.",

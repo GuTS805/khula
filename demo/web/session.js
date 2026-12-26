@@ -93,8 +93,13 @@ export class Session {
   }
 
   async #send(text, person, method, args) {
-    const { hash } = await person.send(method, args);
-    this.record({ text, link: txLink(hash) });
+    try {
+      const { hash, fee } = await person.send(method, args);
+      this.record({ text, method, fee, link: txLink(hash) });
+    } catch (error) {
+      if (error instanceof Refused) this.record({ text, method, refused: error.code });
+      throw error;
+    }
   }
 
   /**
@@ -181,7 +186,7 @@ export class Deal {
     });
   claim = () => this.#by("buyer", "The jar paid Asha for waiting", "claim");
   open = () => this.#publish(this.#code);
-  fake = () => this.#publish(randomCode());
+  fake = () => this.#publish(randomCode(), "The lender sent a fake code");
 
   /** A UPI payment, made up here, proven to the contract by a signed receipt. */
   async upi() {
@@ -194,10 +199,8 @@ export class Deal {
     });
   }
 
-  #publish(code) {
-    return this.#by("lender", `The lender sent the code that opens the ${this.thing}`, "unlock", {
-      code: hexToBytes(code),
-    });
+  #publish(code, text = `The lender sent the code that opens the ${this.thing}`) {
+    return this.#by("lender", text, "unlock", { code: hexToBytes(code) });
   }
 
   /** The device checks a code by itself, without internet. */

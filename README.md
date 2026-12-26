@@ -2,6 +2,8 @@
 
 **You paid, so it opens. If it opens late, you get paid.**
 
+![Khula's start page: a locked phone, a jar of coins and Asha, who has paid and is waiting](docs/home.png)
+
 *Khula* means "open" in Hindi. Phones sold on instalments can be locked from
 far away when payments stop. Khula is a Stellar smart contract that puts the
 lender's own money behind every such lock.
@@ -61,8 +63,69 @@ Every transaction of that run is in [testnet-run.json](testnet-run.json).
 7. Every lock, on-time unlock, late unlock and payout is added to the lender's
    **record** in the contract, which anyone can read with `get_record`.
 
+The web demo tells this as a story. Asha's phone is locked, she pays, the lender
+is late, and the bond, shown as a jar, pays her:
+
+| Locked | Paid, and the lender is late | Open, and compensated |
+|---|---|---|
+| ![Asha's phone is locked until she pays 40 dollars](docs/locked.png) | ![The lender is late and Asha has earned 3 dollars](docs/late.png) | ![The phone is open and Asha got 3 dollars from the jar](docs/open.png) |
+
 A loan never pays more compensation than the amount lent. A fully paid device
 can never be locked again.
+
+## Built for Stellar
+
+```mermaid
+stateDiagram-v2
+    [*] --> Offered: offer_loan (lender)
+    Offered --> Active: accept_loan (borrower)
+    Active --> Active: pay, post_notice
+    Active --> Locked: lock, only if overdue, noticed and backed by the bond
+    Locked --> UnlockPending: pay, the clock starts
+    UnlockPending --> UnlockPending: claim, the bond pays for late time
+    UnlockPending --> Active: unlock with the real code
+    UnlockPending --> Closed: unlock, fully paid
+    Locked --> Active: unlock without payment
+    Active --> Closed: last instalment paid
+    Closed --> [*]
+```
+
+| Stellar feature | How Khula uses it | Where |
+|---|---|---|
+| Ledger time | Due dates, notice and late time use the ledger's clock, not one that the lender or borrower controls | `lock`, `apply_payment`, `late_units` |
+| Host cryptography | SHA-256 checks unlock codes, ed25519 checks payment receipts, without a crypto library in the contract | `unlock`, `pay_with_receipt` |
+| `require_auth` | The lender signs offers and locks, the borrower signs the acceptance. `claim` needs nobody's permission, and its money can only go to the borrower | every state change |
+| Stellar Asset Contract | The bond is any Stellar asset, so the same code can hold a regulated stablecoin | `deposit_bond`, `pay` |
+| Frozen accounts | An issuer can freeze a trustline. `try_transfer` sets the money aside instead of failing, so a frozen account cannot block an unlock | `settle` |
+| Storage footprints | A transaction names the storage it touches before it runs. IDs are picked by the caller, because a shared counter made parallel calls fail | `create_fleet`, `offer_loan` |
+| State archival | Every write to a fleet, loan or record keeps it live for 120 more days once fewer than 30 are left | `save` |
+| Typed events and errors | Each step has its own event, and each refusal its own error number | [types.rs](contracts/khula/src/types.rs) |
+
+The **Proof** panel of the web demo shows this at work. It lists every contract
+call with what the contract checked, its fee and its transaction:
+
+![The proof panel: eight transactions and one refused call, each with its contract function](docs/proof.png)
+
+There is no admin and no upgrade function. Nobody, including us, can change the
+rules of a running loan or move the bond in another way.
+
+### What it costs
+
+Fees charged on testnet in cases 1 and 2 of the saved run:
+
+| Call | Fee in XLM |
+|---|---|
+| `create_fleet`, once per lender policy | 0.1100 |
+| `offer_loan` | 0.1360 |
+| `accept_loan` | 0.0004 |
+| `post_notice` | 0.0018 |
+| `lock`, a lender's first | 0.0515 |
+| `pay` | 0.0013 |
+| `unlock`, on time | 0.0007 |
+| `unlock`, late, with a payout | 0.0013 |
+
+The larger fees belong to calls that create a new storage entry. One loan from
+offer to unlock cost 0.19 XLM.
 
 ## How to run
 
@@ -117,6 +180,11 @@ cargo test                 # contract, needs Rust (rustup picks the version)
 cd kit && npm test         # device kit
 cd demo && npm test        # demo helpers
 ```
+
+The contract tests were tested too. [cargo-mutants](https://mutants.rs) 27.1.0
+put 239 small bugs into `lib.rs`, one at a time. 8 did not compile and the tests
+caught 230. The one left, `new_units >= 0` in `settle`, only adds zero to the
+record.
 
 To build the contract, you also need the
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0. The SHA-256

@@ -164,7 +164,9 @@ output:empty { display: none; }
 .proof summary { width: fit-content; margin: auto; padding: 0.6rem; cursor: pointer; color: var(--soft); }
 .proof p, .proof ol { max-width: 40rem; margin: 0.5rem auto 0; }
 .proof ol { list-style: decimal; padding-left: 1.6rem; }
-.proof li { padding-block: 0.25rem; }
+.proof li { padding-block: 0.5rem; }
+.proof li p { margin-top: 0.1rem; color: var(--soft); font-size: 1rem; }
+code { padding: 0.05rem 0.4rem; border-radius: 6px; background: #ece6f0; color: var(--ink); font: 0.9em Consolas, ui-monospace, monospace; }
 footer { padding-block: 1.6rem 2.5rem; border-top: 2px solid #ece6f0; color: var(--soft); font-size: 1rem; }
 footer p { max-width: 60rem; }
 

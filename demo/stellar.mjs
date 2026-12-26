@@ -164,6 +164,7 @@ export async function call(client, method, args, attempts = 3) {
   const result = sent.result;
   return {
     hash: sent.sendTransactionResponse.hash,
+    fee: BigInt(final.resultXdr.feeCharged),
     value: result?.unwrap ? result.unwrap() : result,
   };
 }

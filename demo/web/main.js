@@ -6,7 +6,7 @@ import "@fontsource/mukta/latin-600.css";
 import deployment from "../../testnet.json";
 import savedRun from "../../testnet-run.json";
 import * as art from "./art.js";
-import { BOND, DOLLAR, dollars, refusal } from "./rules.js";
+import { BOND, CHECKS, DOLLAR, dollars, refusal } from "./rules.js";
 import { CHAPTERS, scene } from "./story.js";
 
 const $ = (id) => document.getElementById(id);
@@ -37,16 +37,20 @@ function showScreen(root, { look, big, small }) {
 let chain = null; // session.js, once it is loaded
 let session = null; // a promise, shared by all rounds
 let round = null; // what the page shows now
-const history = [];
+let sent = 0;
 
 const TOLD = { lock: "Locking", notice: "Sending", pay: "Paying", upi: "Paying", open: "Opening", fake: "Sending", claim: "Paying" };
 
-function note(entry) {
-  history.push(entry);
-  $("log").append(
-    el("li", {}, `${entry.text} `, el("a", { href: entry.link, target: "_blank", rel: "noreferrer", textContent: "See it" })),
-  );
-  setText($("count"), String(history.length));
+/** Adds a step to the proof, for readers who want to look behind the story. */
+function note({ text, method, fee, link, refused }) {
+  const title = link ? text : `The contract refused a call (error ${refused})`;
+  const outcome = link ? `Fee ${(Number(fee) / 1e7).toFixed(4)} XLM.` : refusal(refused);
+  const item = el("li", {}, el("strong", { textContent: title }));
+  if (link) item.append(" ", el("a", { href: link, target: "_blank", rel: "noreferrer", textContent: "See the transaction" }));
+  item.append(el("p", {}, el("code", { textContent: method }), ` ${CHECKS[method]} ${outcome}`));
+  $("log").append(item);
+  if (link) sent++;
+  setText($("count"), String(sent));
 }
 
 /** Gets the accounts, the jar and the offer ready while the intro is read. */

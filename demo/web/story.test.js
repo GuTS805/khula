@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DOLLAR, LEDGER_LAG, POLICY, STATUS, TERMS } from "./rules.js";
+import { readFileSync } from "node:fs";
+import { CHECKS, DOLLAR, LEDGER_LAG, POLICY, STATUS, TERMS } from "./rules.js";
 import { scene } from "./story.js";
 
 const START = 1000;
@@ -74,4 +75,10 @@ test("the ending tells what the contract paid, not what was planned", () => {
   assert.match(at(2100, { ...closed, comp_total: 6n * DOLLAR }).title, /\$6/);
   // Money still owed has not been received.
   assert.equal(at(2100, { ...closed, comp_total: 3n * DOLLAR, owed: 3n * DOLLAR }).title, "Open on time.");
+});
+
+test("the proof explains every call the page makes", () => {
+  const source = readFileSync(new URL("./session.js", import.meta.url), "utf8");
+  const methods = Object.keys(CHECKS).filter((name) => source.includes(`"${name}"`));
+  assert.deepEqual(methods, Object.keys(CHECKS));
 });
