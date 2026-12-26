@@ -221,8 +221,8 @@ cd demo && npm test        # demo helpers
 ```
 
 The contract tests were tested too. [cargo-mutants](https://mutants.rs) 27.1.0
-put 239 small bugs into `lib.rs`, one at a time. 8 did not compile and the tests
-caught 230. The one left, `new_units >= 0` in `settle`, only adds zero to the
+put 252 small bugs into `lib.rs`, one at a time. 9 did not compile and the tests
+caught 242. The one left, `new_units >= 0` in `settle`, only adds zero to the
 record.
 
 To build the contract, you also need the
