@@ -45,3 +45,22 @@ jobs:
         working-directory: kit
       - run: npm ci --ignore-scripts && npm test && npm run build
         working-directory: demo
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push'
+        with:
+          path: demo/dist
+
+  # Publishes the web demo, only after every check above has passed.
+  deploy:
+    if: github.event_name == 'push'
+    needs: [test, build, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

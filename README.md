@@ -2,6 +2,8 @@
 
 **You paid, so it opens. If it opens late, you get paid.**
 
+**[Play the live demo](https://guts805.github.io/khula/)**: two to three minutes, on Stellar testnet, no wallet needed.
+
 ![Khula's start page: a locked phone, a jar of coins and Asha, who has paid and is waiting](docs/home.png)
 
 *Khula* means "open" in Hindi. Phones sold on instalments can be locked from
@@ -129,8 +131,9 @@ offer to unlock cost 0.19 XLM.
 
 ## How to run
 
-You need [Node.js](https://nodejs.org) 22.12 or newer. No wallet, keys or real
-money.
+To try it without installing anything, open the
+[live demo](https://guts805.github.io/khula/). To run it yourself, you need
+[Node.js](https://nodejs.org) 22.12 or newer. No wallet, keys or real money.
 
 ```bash
 cd demo
