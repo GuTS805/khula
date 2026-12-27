@@ -257,6 +257,8 @@ function show(mine, s) {
   $("net").hidden = !deal?.device.locked || s.key === "end";
   setText($("net"), online ? `Switch off the ${mine.thing}'s internet` : `Switch the ${mine.thing}'s internet back on`);
   $("net").disabled = Boolean(mine.busy);
+  $("sheet-link").hidden = s.done !== true;
+  if (deal) $("sheet-link").href = `proof.html#${deal.id}`;
   $("pair").hidden = !deal || mine.thing !== "phone" || s.done === true;
 }
 

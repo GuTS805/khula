@@ -11,6 +11,7 @@ import {
   createHolders,
   deployToken,
   loadContract,
+  loanEvents,
   read,
   server,
   txLink,
@@ -39,6 +40,17 @@ function loadKhula() {
 }
 
 export const readRecord = async (lender) => read(await loadKhula(), "get_record", { lender });
+
+/** A loan's state, its lender's rules and its events, all read from the ledger. */
+export async function readProof(loanId) {
+  const khula = await loadKhula();
+  const { loan } = await readLoan(khula, loanId);
+  const fleet = await read(khula, "get_fleet", { fleet_id: loan.fleet_id });
+  // The offer comes before the start. A day is more than the page ever needs.
+  const since = Number(loan.start || BigInt(Math.floor(chainNow()))) - 86_400;
+  const events = await loanEvents(deployment.contractId, loanId, since);
+  return { loan, fleet, policy: fleet.policy, events, now: chainNow() };
+}
 
 let clockOffset = -Infinity;
 /** Testnet's own time in seconds, moved forward by the local clock. */
@@ -190,6 +202,7 @@ export class Deal {
     this.device = device;
     /** What another phone needs to follow this loan. Nothing in it is secret. */
     this.link = `${id}.${device.tip}`;
+    this.id = String(id);
   }
 
   /** Reads the contract and lets the device follow it, if it is online. */

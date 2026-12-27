@@ -39,7 +39,7 @@ button.sending::before {
 #title:focus { outline: none; }
 input { width: 100%; min-height: 3.1rem; padding: 0.5rem 1rem; border: 2px solid var(--ink); border-radius: 14px; background: #fff; text-overflow: ellipsis; }
 
-.hero, .how, .law, .check, footer, nav, .stage, .caption, .proof { padding-inline: max(1rem, calc((100vw - 1160px) / 2)); }
+.hero, .how, .law, .voices, .check, footer, nav, .stage, .caption, .proof { padding-inline: max(1rem, calc((100vw - 1160px) / 2)); }
 
 /* Home */
 .hero {
@@ -72,6 +72,13 @@ input { width: 100%; min-height: 3.1rem; padding: 0.5rem 1rem; border: 2px solid
 .law p { max-width: 44rem; margin-top: 0.7rem; }
 .stamp { flex: none; width: 11rem; height: 11rem; display: grid; place-content: center; text-align: center; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 600; }
 .stamp b { font: 700 3.2rem/1 "Baloo 2", "Segoe UI", system-ui, sans-serif; color: var(--sun); }
+
+.voices { padding-block: clamp(3rem, 6vw, 4.5rem); }
+.voices ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; margin-top: 1.6rem; }
+.voices li { border-top: 6px solid var(--locked); padding-top: 1rem; }
+.voices blockquote { margin: 0 0 0.6rem; font-size: 1.35rem; line-height: 1.35; font-weight: 600; }
+.voices li p, .fine { color: var(--soft); }
+.fine { margin-top: 1.6rem; font-size: 1rem; }
 
 .check { background: var(--open); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem; align-items: center; }
 .check p { margin-top: 0.7rem; }
@@ -193,6 +200,25 @@ dialog form { margin-top: 0.8rem; }
 #can .off { background: #5d4a68; color: #fff; }
 #link { min-height: 3rem; font-size: 1rem; }
 
+/* The proof sheet of one loan */
+#sheet { max-width: 52rem; margin: auto; padding: 1.25rem 1rem 3rem; }
+#sheet h1 { margin: 1rem 0 0.4rem; font-size: clamp(2.2rem, 5vw, 3.2rem); }
+#sheet h2 { margin: 2.2rem 0 0.8rem; font-size: 1.6rem; }
+#sheet button { margin-top: 1rem; }
+#facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1.2rem; margin: 1.6rem 0 0; }
+#facts dt { color: var(--soft); }
+#facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.verdicts { display: grid; gap: 0.5rem; }
+.verdicts li { padding-left: 1rem; border-left: 5px solid #ece6f0; }
+.verdicts .yes { border-color: var(--good); }
+.verdicts .yes b { color: var(--good); }
+.verdicts .no { border-color: var(--bad); }
+.verdicts .no b { color: var(--bad); }
+#rows li { display: grid; grid-template-columns: 17rem minmax(0, 1fr) auto; gap: 0 1rem; padding: 0.5rem 0; border-bottom: 1px solid #ece6f0; }
+#rows time { color: var(--soft); font-variant-numeric: tabular-nums; }
+#source, #limits + p { margin-top: 1rem; font-size: 1rem; color: var(--soft); }
+#sheet-link { font-weight: 600; }
+
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(0.1); } }
@@ -203,7 +229,7 @@ dialog form { margin-top: 0.8rem; }
   .poster { max-width: 26rem; width: 100%; margin: auto; }
   .poster .phone { font-size: 0.95rem; }
   .law { flex-direction: column; align-items: start; gap: 1.5rem; }
-  .how ul, .check { grid-template-columns: minmax(0, 1fr); }
+  .how ul, .voices ul, .check { grid-template-columns: minmax(0, 1fr); }
   #chapters li:not(.here) { width: 0.7rem; height: 0.7rem; padding: 0; overflow: hidden; background: rgb(43 23 52 / 0.25); color: transparent; }
   #chapters .past { background: var(--ink) !important; }
   #chapters { align-items: center; }
@@ -222,4 +248,9 @@ dialog form { margin-top: 0.8rem; }
   .actions button { flex: 1 1 100%; }
   .actions { width: 100%; }
 }
+@media (max-width: 760px) {
+  #facts, #rows li { grid-template-columns: minmax(0, 1fr); }
+  #facts dd { margin-bottom: 0.5rem; }
+}
+@media print { #print { display: none; } body { font-size: 11pt; } #rows li, .verdicts li { break-inside: avoid; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }

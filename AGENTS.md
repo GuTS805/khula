@@ -10,7 +10,9 @@ setting. All of it runs on Stellar testnet.
 3. Choose **Use your own phone as Asha's phone** and scan the code. Your phone now
    follows the contract by itself.
 4. After the lock, pay as Asha, then keep her waiting. The jar pays her.
-5. Open **Proof** below the story. Each step links to its transaction.
+5. At the end, open **Get the proof sheet for this loan**. It checks the lender from
+   the ledger alone.
+6. Open **Proof** below the story. Each step links to its transaction.
 
 ## In a clone
 
@@ -34,6 +36,7 @@ npm start        # the web demo on your computer
 | Only the real code stops the clock | `unlock`, `hash_code` |
 | Late time is paid from the bond, even if the lender is silent | `settle`, `claim` |
 | A phone opens without internet | `enter` in [the device kit](kit/index.js) |
+| A loan can be checked without trusting us | `audit` in [audit.js](demo/web/audit.js) |
 | Nobody can change a running loan | There is no admin and no upgrade function |
 
 Tests: `cargo test` for the contract, `npm test` in `kit` and in `demo`.

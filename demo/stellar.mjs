@@ -13,6 +13,7 @@ import {
   contract,
   nativeToScVal,
   rpc,
+  scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
 import { whenBusyRetry } from "./retry.mjs";
@@ -22,6 +23,7 @@ export const PASSPHRASE = Networks.TESTNET;
 
 class PatientServer extends rpc.Server {}
 for (const name of [
+  "getEvents",
   "getLatestLedger",
   "getLedgerEntries",
   "getTransaction",
@@ -242,6 +244,33 @@ export async function callRefused(base, keypair, method, args, errorCode, { flee
   const { hash, final } = await submit(tx);
   if (final.status !== "FAILED") throw new Error(`${method} was not refused: ${txLink(hash)}`);
   return { hash };
+}
+
+const LEDGERS_PER_PAGE = 10_000;
+
+/**
+ * Everything the contract said about a loan since `since` (in seconds), oldest
+ * first. The server keeps about a week, so the start of an old loan is missing.
+ */
+export async function loanEvents(contractId, loanId, since) {
+  const [{ sequence, closeTime }, { oldestLedger }] = await Promise.all([server.getLatestLedger(), server.getHealth()]);
+  // A ledger never takes less than about 4 seconds, so this starts early enough.
+  const back = Math.ceil((Number(closeTime) - since) / 4);
+  const first = Math.max(oldestLedger + 100, sequence - back);
+  const filters = [{ type: "contract", contractIds: [contractId], topics: [["*", nativeToScVal(loanId, { type: "u64" }).toXDR("base64")]] }];
+  const pages = [];
+  for (let startLedger = first; startLedger <= sequence; startLedger += LEDGERS_PER_PAGE) {
+    const endLedger = Math.min(startLedger + LEDGERS_PER_PAGE, sequence + 1);
+    pages.push(server.getEvents({ startLedger, endLedger, filters, limit: 1000 }));
+  }
+  return (await Promise.all(pages)).flatMap(({ events }) =>
+    events.map(({ topic, value, txHash, ledgerClosedAt }) => ({
+      name: scValToNative(topic[0]),
+      data: scValToNative(value),
+      at: Date.parse(ledgerClosedAt) / 1000,
+      tx: txHash,
+    })),
+  );
 }
 
 /** Waits until the testnet's own clock has passed `time` (in seconds). */

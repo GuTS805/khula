@@ -38,13 +38,47 @@ apps, privacy of the phone's data, a complaints desk, and compensation for a loc
 made outside this contract. A lender needs those as well.
 
 The text is RBI/2026-27/230 for non-bank lenders
-([reprint](https://taxguru.in/rbi/rbi-issues-comprehensive-nbfc-recovery-agent-loan-recovery-conduct-directions-january-2027.html)).
+([text on rbi.org.in](https://rbi.org.in/scripts/NotificationUser.aspx?Mode=0&Id=13672)).
 RBI/2026-27/223 says the same for commercial banks, in paragraphs 454S and 454T
-([reprint](https://taxguru.in/rbi/rbi-issues-comprehensive-commercial-bank-recovery-agent-loan-recovery-conduct-directions-january-2027.html)).
+([text](https://rbi.org.in/scripts/NotificationUser.aspx?Mode=0&Id=13665)).
 This is our reading, not legal advice.
 
 The rule covers phones, tablets and laptops. The contract would work for any device
 that can be locked remotely, such as a scooter, but we know of no such rule there.
+
+## Who needs it
+
+**Borrowers who paid and stayed locked.** These are public complaints from buyers in India:
+
+- Locked for 44 days: "Got confirmation mail from them about payment but phone is
+  still locked." ([December 2020](https://consumercomplaintscourt.com/paid-my-emi-but-phone-is-still-locked/))
+- Locked for four days: "he told I am unlocked but still not unlocked."
+  ([February 2021](https://consumercomplaintscourt.com/samsung-finance-plus/))
+- Paid by UPI, the money was deducted, the phone stayed locked.
+  ([April 2021](https://voxya.com/consumer-complaints/emi-paid-but-mobile-is-locked/118603))
+
+**Lenders who want locks back.** The Reserve Bank stopped remote locks in 2024, and
+defaults on phone loans have risen since, The Economic Times found. Phones are half of
+all consumer durable loans, of which Rs 22,279 crore were outstanding in September 2025
+([Business Standard](https://www.business-standard.com/amp/finance/personal-finance/smartphone-loan-defaults-rise-rbi-remote-locking-devices-125112800367_1.html)).
+The new rule allows locks again, but the lender has to show that it kept to it. One
+compliance vendor puts the question like this: "can you produce, timestamp by
+timestamp, exactly what your app did and didn't do to a specific borrower's device"
+([iTuring](https://ituring.ai/rbi-device-locking-compliance-software-nbfc-2027/)).
+
+Khula's answer is a **proof sheet** for each loan. It reads the loan's events from the
+ledger, does the contract's sums again by itself, and says where the lender kept the
+rules and where not. A borrower can attach it to a complaint, a lender to an audit:
+
+![A proof sheet: five rules kept, one broken because the phone opened late, and each step with its time and transaction](docs/sheet.png)
+
+A lender keeps its own lock software and loan system. Once a loan is registered, a
+lock takes four calls: `post_notice`,
+`lock`, `pay_with_receipt` when its payment company confirms a payment, and `unlock`.
+
+We have not interviewed borrowers or lenders. This section rests on public sources,
+read on 28 December 2026. We have not checked the complaints, and all three are older
+than the 2024 stop.
 
 ## Status
 
@@ -55,7 +89,7 @@ a few minutes, see [AGENTS.md](AGENTS.md).
 |---|---|
 | Smart contract, with the lender record | Done, with tests, on testnet |
 | Device kit | Done, with tests |
-| Web demo: a playable story with a phone or a scooter, a real phone that follows it, and the lender's record | Done, [live](https://guts805.github.io/khula/) |
+| Web demo: a playable story with a phone or a scooter, a real phone that follows it, a proof sheet, and the lender's record | Done, [live](https://guts805.github.io/khula/) |
 | Command-line demo | Done |
 | Real device, real UPI payments, real lender | Not done |
 
@@ -189,6 +223,7 @@ The demo's parts, in [demo/web](demo/web):
 | `story.js` | Turns the state of the contract into one scene. Pure, so it is tested without a network |
 | `rules.js` | The deal's numbers and what they mean at a given time |
 | `session.js` | All talk with Stellar. Loaded, with the large SDK, only when someone plays or looks up a lender |
+| `audit.js`, `proof.js` | The proof sheet. `audit.js` does the checks, and is pure and tested |
 | `phone.js` | The page for a real phone that plays Asha's phone |
 | `main.js`, `art.js`, `style.css` | The story's page and its drawings |
 
@@ -252,6 +287,9 @@ updates `testnet.json`.
 - **The device must cooperate.** The contract cannot stop a lender who locks the
   device with other software. The device's own software has to obey only locks
   recorded here.
+- **A proof sheet needs recent events.** The public test server keeps them for about
+  a week. For older loans the sheet shows only the current state. A real service
+  would store the events, or read them from an archive.
 - **The contract proves the code was published, not that the screen opened.**
 - **It does not ask whose fault a delay is.** The Reserve Bank's rule pays only for
   delays the lender causes. Khula pays for every late hour, so a network failure
