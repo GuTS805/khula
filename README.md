@@ -3,6 +3,7 @@
 **You paid, so it opens. If it opens late, you get paid.**
 
 **[Play the live demo](https://guts805.github.io/khula/)**: two to three minutes, on Stellar testnet, no wallet needed.
+Or [watch the video](https://youtu.be/_oyQh0WHIgY), 96 seconds.
 
 ![Khula's start page: a locked phone, a jar of coins and Asha, who has paid and is waiting](docs/home.png)
 

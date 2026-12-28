@@ -14,6 +14,8 @@ setting. All of it runs on Stellar testnet.
    the ledger alone.
 6. Open **Proof** below the story. Each step links to its transaction.
 
+No time to play? [The video](https://youtu.be/_oyQh0WHIgY) shows the same story in 96 seconds.
+
 ## In a clone
 
 Needs Node.js 22.12 or newer.
